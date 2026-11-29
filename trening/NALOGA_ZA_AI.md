@@ -143,6 +143,12 @@ Seznam (ali objekt `{ "koraki": [...] }`):
 ]
 ```
 
+`potrditev` ima samo dve možni vrednosti (aplikacija iz nje računa delež potrjenih korakov, vsak korak je vreden 100 / število korakov):
+- `ni znano / zahteva potrditev` - v koraku je vsaj ena odprta stvar (zaporedje, način spajanja, orodje, moment, komentar ...). V `opozorila` jo napiši kot **konkretno vprašanje za ta korak**, na katero človek lahko odgovori (npr. "S kakšnim momentom se privijejo vijaki M8 koles?"), ne kot splošno opombo, enako v vseh korakih.
+- `potrjeno (vir)` - korak nima odprtih stvari, npr. `potrjeno (ocena fable/03)` ali `potrjeno (ZNANJE.md)`. Uporabi samo, če je človek potrdil **vse** odprte stvari koraka. Visoka ocena videa in tvoja lastna kontrola (trki, geometrija) **nista** potrditev. Brez vira korak ne šteje.
+
+Potrditev prejšnjega poskusa velja naprej samo, če se korak ni spremenil.
+
 ### porocilo.md
 
 Kratko in konkretno, v slovenščini:

@@ -10,6 +10,8 @@ export type Uporabnik = {
   vse: boolean;
   strani: string[];
   zadnji_obisk: string | null;
+  /** Super Admin v FinOS: vedno vse strani (migracija 008), kljukice so zaklenjene. */
+  superAdmin: boolean;
   /** false = FinOS zaposlenemu ne dovoli te aplikacije (kljukice nimajo učinka). */
   finos: boolean;
 };
@@ -60,11 +62,19 @@ export async function naloziMojDostop(email: string | undefined): Promise<Dostop
   return a.data?.length ? POLN_DOSTOP : new Dostop(false, [NAVODILA_HREF]);
 }
 
+/** Super Admini iz FinOS; prazno, dokler migracija 008 ni zagnana. */
+async function naloziSuperAdmine(): Promise<Set<string>> {
+  const { data, error } = await getSupabase().rpc("wi_super_admini");
+  if (error && error.code !== "PGRST202" && error.code !== "42883") throw new Error(error.message);
+  return new Set((data ?? []) as string[]);
+}
+
 export async function naloziUporabnike(): Promise<Uporabnik[]> {
   const { data, error } = await getSupabase().rpc("wi_uporabniki_seznam");
   if (niFunkcije(error)) throw new Error("v Supabase SQL Editorju zaženi 007_dostop_uporabnikov.sql");
   if (error) throw new Error(error.message);
-  return (data ?? []) as Uporabnik[];
+  const superAdmini = await naloziSuperAdmine();
+  return ((data ?? []) as Omit<Uporabnik, "superAdmin">[]).map((u) => ({ ...u, superAdmin: superAdmini.has(u.user_id) }));
 }
 
 export async function nastaviDostop(u: Pick<Uporabnik, "user_id" | "vse" | "strani">) {

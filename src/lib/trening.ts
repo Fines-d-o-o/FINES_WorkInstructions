@@ -237,6 +237,50 @@ export const oceneVideov = (m: TreningModel) =>
     return { naziv: v.naziv, ocena: o.length ? Math.max(...o) : null };
   });
 
+/** Pod tem deležem potrjenih korakov (%) potrditev za generiranje opozori na odprta vprašanja (ne zaklene). */
+export const MIN_KORAKI = 85;
+
+/** Korak je potrjen samo z izrecnim "potrjeno (vir)" - glej NALOGA_ZA_AI.md. Vse drugo je odprto. */
+export const korakPotrjen = (k: Korak) => typeof k?.potrditev === "string" && /^potrjeno\s*\([^)]+\)\.?$/i.test(k.potrditev.trim());
+
+/** Vsak korak je vreden 100 / število korakov; brez korakov 0 %. `odstotek` je nezaokrožen (za primerjavo z MIN_KORAKI). */
+export type Napredek = { potrjenih: number; vseh: number; odstotek: number };
+
+const napredek = (potrjenih: number, vseh: number): Napredek => ({ potrjenih, vseh, odstotek: vseh ? (potrjenih / vseh) * 100 : 0 });
+export const napredekKorakov = (koraki: Korak[] | null | undefined) => napredek(koraki?.filter(korakPotrjen).length ?? 0, koraki?.length ?? 0);
+export const napredekPoskusa = (p: Poskus) => napredekKorakov(p.koraki && "podatki" in p.koraki ? p.koraki.podatki : null);
+export const skupniNapredek = (n: Napredek[]) =>
+  napredek(
+    n.reduce((a, x) => a + x.potrjenih, 0),
+    n.reduce((a, x) => a + x.vseh, 0),
+  );
+
+/** Zaokroženo navzdol, da 84,6 % ni prikazano kot 85 %. */
+export const opisOdstotka = (n: Napredek) => `${Math.floor(n.odstotek + 1e-9)} %`;
+
+/**
+ * Kaj je v potrditvi privzeto izbrano: poskusi z videom (najnovejši najprej) in izbran poskus -
+ * že potrjen, sicer najbolje ocenjen. Uporabljata okno za potrditev in krogec ob gumbu.
+ */
+export function privzetaIzbira(m: TreningModel, ai: AiModel[], prejsnji: { koda: string; ai: AiKoda | null; poskus: string | null }[] | null) {
+  const privzet = (k: string) => Number(!!ai.find((a) => a.koda === k)?.privzet);
+  return videiModela(m).map((v) => {
+    const moznosti = m.ai
+      .flatMap((k) => poskusiZa(m, k, v.koda).filter((p) => p.video))
+      .sort((a, b) => b.poskus.localeCompare(a.poskus) || privzet(b.ai) - privzet(a.ai))
+      .map((p) => ({
+        kljuc: `${p.ai}/${p.poskus}`,
+        naziv: `${ai.find((a) => a.koda === p.ai)?.naziv ?? p.ai} · poskus ${p.poskus}`,
+        ocena: povprecje(m.ocene[kljucOcene(p.ai, p.poskus, v.koda)]),
+        napredek: napredekPoskusa(p),
+      }));
+    const prej = prejsnji?.find((x) => x.koda === v.koda);
+    const najboljsi = [...moznosti].sort((a, b) => (b.ocena ?? 0) - (a.ocena ?? 0))[0];
+    const izbran = moznosti.find((x) => prej && x.kljuc === `${prej.ai}/${prej.poskus}`) ?? najboljsi ?? null;
+    return { ...v, moznosti, izbran, vklopljen: prejsnji ? !!prej : moznosti.length > 0 };
+  });
+}
+
 /** Vsi poskusi modela (celota in polizdelki) enega AI-ja, s ključem ocene. */
 export const vsiPoskusi = (m: TreningModel, ai: AiKoda) =>
   Object.entries(m.poskusi).flatMap(([del, po]) => (po[ai] ?? []).map((p) => ({ p, del, ocena: m.ocene[kljucOcene(ai, p.poskus, del)] as Ocena | undefined })));
@@ -268,6 +312,7 @@ export function zagonskiPrompt(ai: AiKoda, model: TreningModel, poskus: string, 
   if (poskus !== "01") {
     vrstice.push(
       `Najprej preberi svoje prejšnje poskuse tega dela in mojo oceno v ocene.json (ključ ${kljucOcene(ai, "<poskus>", del)}). Za vsako pripombo ugotovi vzrok in poišči boljšo rešitev (orodje, postopek, kontrola), ne samo drugačno generiranje. Diagnozo zapiši na začetek porocilo.md.`,
+      `Odprta vprašanja korakov (koraki.json prejšnjega poskusa) reši z mojimi odgovori v oceni in ZNANJE.md. Korak označi "potrjeno (vir)" samo, če sem vse njegove odprte stvari potrdil; česar nisem, ostane odprto.`,
     );
   }
   return vrstice.join("\n");

@@ -44,5 +44,17 @@
     },
     "komentar": "To je odličen posnetek.\n\nedina težava je naslednja:\n[1:03] [1:21] [1:41] [2:00]. Pri omenjenih časih se vijači vijake ali dela postopek in se zaradi pogleda ne vidi kam točno vijaki pridejo ali kje in kako se postopek montaže naredi. Razmišljal sem, da je potrebno zaradi takšnih trenutkov mogoče obrniti kamero ali narediti pogled še iz druge trani, da se vidi kot nekakšen usmerjen in približan pogled iz smeri iz katere se vidi kako je postopek montaže narejen.\n\nPotem sama glava in noga sta mogoče prevelike in nista v stilu FINESa. Posnetek je namenjen izključno operaterju in njega ne zanimajo podatki o stepu. recimo tudi stavek \"vijačnega materiala ni v step\" in predpostavke ter druge razlage niso potrebne.\n\nše ena stvar se pojavlja, da kvadratki beli z opisom in razlago prekrivajo gibanja in pomembne elemente. Jaz bi jih dal malce na stran, da ne prekrivajo pomembnih elementov.\n\nV samem kvadratku so tudi omenjeni trecimo MTC in P.. kode ki operaterju ne povejo nič pametnega. tudi oblikovanje samega kvadratka bi lahko bilo malo boljše. text je čisto ob zgornjem robu in je malo skoraj prekrivanja",
     "datum": "2026-11-22T15:49:45.803Z"
+  },
+  "fable/03": {
+    "kriteriji": {
+      "uvoz": 5,
+      "sledljivost": 5,
+      "animacija": 5,
+      "razumljivost": 5,
+      "postenost": 5,
+      "ponovljivost": 5
+    },
+    "komentar": "",
+    "datum": "2026-11-29T18:50:20.471Z"
   }
 }

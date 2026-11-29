@@ -117,9 +117,8 @@ function Okvir({ email, children }: { email?: string; children: ReactNode }) {
 
   async function exitApp() {
     if (!lahkoZapustim()) return;
-    // Odjava -> aplikacija pokaže prijavno okno; zavihek se zapre, če ga je odprla skripta.
+    // Odjava -> aplikacija pokaže prijavno okno (zavihek ostane odprt).
     await odjava();
-    window.close();
   }
 
   return (
@@ -160,7 +159,7 @@ function Okvir({ email, children }: { email?: string; children: ReactNode }) {
             <span className="hidden text-xs text-ink-500 md:inline" title="Prijavljeni uporabnik">
               {email}
             </span>
-            <Button hint="Odjavi se in zapri aplikacijo" variant="primary" icon={LogOut} className="max-sm:w-10 max-sm:rounded-full max-sm:!px-0" onClick={exitApp}>
+            <Button hint="Odjavi se iz aplikacije" variant="primary" icon={LogOut} className="max-sm:w-10 max-sm:rounded-full max-sm:!px-0" onClick={exitApp}>
               <span className="hidden sm:inline">Izhod</span>
             </Button>
           </div>

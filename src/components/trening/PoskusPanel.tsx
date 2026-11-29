@@ -4,6 +4,10 @@ import { useRef, useState } from "react";
 import { Boxes, ClipboardCopy, FileText, Files, Lightbulb, ListOrdered, Maximize2, Star, VideoOff } from "lucide-react";
 import {
   KRITERIJI,
+  MIN_KORAKI,
+  korakPotrjen,
+  napredekKorakov,
+  opisOdstotka,
   povprecje,
   zagonskiPrompt,
   type AiModel,
@@ -17,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { SortTh, useRazvrscanje } from "@/components/ui/Tabela";
 import { FilterIzbira } from "@/components/ui/Filtri";
 import { ErrorText, WarningText } from "@/components/ui/Notice";
+import { NapredekTrak } from "@/components/ui/Napredek";
 import { useToast } from "@/components/ui/Toast";
 import { Zavihki } from "@/components/ui/Zavihki";
 import { AiLogo } from "./AiLogo";
@@ -278,37 +283,50 @@ function Povzetek({ poskus }: { poskus: Poskus }) {
 function Koraki({ koraki, napaka }: { koraki: Korak[] | null; napaka: string | null }) {
   if (napaka) return <ErrorText>koraki.json: {napaka}</ErrorText>;
   if (!koraki?.length) return <p className="text-sm text-ink-500">Ni korakov (koraki.json).</p>;
+  const n = napredekKorakov(koraki);
   return (
-    <ol className="flex max-h-[32rem] flex-col gap-2 overflow-auto">
-      {koraki.map((k, i) => (
-        <li key={i} className="rounded-lg border border-ink-200 p-3 text-sm">
-          <div className="flex items-start gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-fines-500 text-xs font-bold text-white">
-              {k.st ?? i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold text-ink-900">{k.naslov ?? "(brez naslova)"}</div>
-              {k.opis && <p className="mt-0.5 text-ink-700">{k.opis}</p>}
-              <div className="mt-1 flex flex-wrap gap-1 text-xs">
-                {k.gibanje?.tip && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-ink-700">{k.gibanje.tip}</span>}
-                {typeof k.gibanje?.trajanje_s === "number" && (
-                  <span className="rounded-full bg-ink-100 px-2 py-0.5 text-ink-700">{k.gibanje.trajanje_s} s</span>
+    <div className="flex flex-col gap-3">
+      <NapredekTrak
+        odstotek={n.odstotek}
+        vRedu={n.odstotek >= MIN_KORAKI}
+        naslov="Potrjeni koraki"
+        napis={`${n.potrjenih} / ${n.vseh} · ${opisOdstotka(n)}`}
+        hint="Delež korakov brez odprtih vprašanj"
+      />
+      {n.potrjenih < n.vseh && (
+        <p className="text-xs text-ink-500">Odgovore na odprta vprašanja vpiši v komentar ocene. Upošteva jih naslednja generacija videa.</p>
+      )}
+      <ol className="flex max-h-[32rem] flex-col gap-2 overflow-auto">
+        {koraki.map((k, i) => (
+          <li key={i} className="rounded-lg border border-ink-200 p-3 text-sm">
+            <div className="flex items-start gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-fines-500 text-xs font-bold text-white">
+                {k.st ?? i + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-ink-900">{k.naslov ?? "(brez naslova)"}</div>
+                {k.opis && <p className="mt-0.5 text-ink-700">{k.opis}</p>}
+                <div className="mt-1 flex flex-wrap gap-1 text-xs">
+                  {k.gibanje?.tip && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-ink-700">{k.gibanje.tip}</span>}
+                  {typeof k.gibanje?.trajanje_s === "number" && (
+                    <span className="rounded-full bg-ink-100 px-2 py-0.5 text-ink-700">{k.gibanje.trajanje_s} s</span>
+                  )}
+                  {(k.deli ?? []).map((d) => (
+                    <span key={d} className="rounded-full bg-fines-50 px-2 py-0.5 font-mono text-fines-700">{d}</span>
+                  ))}
+                </div>
+                {!!k.opozorila?.length && (
+                  <ul className="mt-1 list-disc pl-5 text-xs text-warn-700">
+                    {k.opozorila.map((o, j) => <li key={j}>{o}</li>)}
+                  </ul>
                 )}
-                {(k.deli ?? []).map((d) => (
-                  <span key={d} className="rounded-full bg-fines-50 px-2 py-0.5 font-mono text-fines-700">{d}</span>
-                ))}
+                <p className={`mt-1 text-xs font-semibold ${korakPotrjen(k) ? "text-ok-600" : "text-warn-700"}`}>{k.potrditev || "ni potrjeno"}</p>
               </div>
-              {!!k.opozorila?.length && (
-                <ul className="mt-1 list-disc pl-5 text-xs text-warn-700">
-                  {k.opozorila.map((o, j) => <li key={j}>{o}</li>)}
-                </ul>
-              )}
-              {k.potrditev && <p className="mt-1 text-xs font-semibold text-warn-700">{k.potrditev}</p>}
             </div>
-          </div>
-        </li>
-      ))}
-    </ol>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

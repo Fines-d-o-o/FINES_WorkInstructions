@@ -172,7 +172,7 @@ export function DostopUporabnikov() {
                 </tr>
               )}
               {vrstice.map((u) => {
-                const t = trenutna(u);
+                const t: Nastavitev = u.superAdmin ? { vse: true, strani: [] } : trenutna(u);
                 const spremenjen = !!spremembe[u.user_id];
                 const sem = u.user_id === jaz;
                 return (
@@ -180,6 +180,11 @@ export function DostopUporabnikov() {
                     <td className="whitespace-nowrap px-2 py-2 font-medium text-ink-900">
                       {u.email}
                       {sem && <span className="ml-1 text-xs font-normal text-ink-500">(jaz)</span>}
+                      {u.superAdmin && (
+                        <span className="ml-2 rounded-full bg-fines-100 px-2 py-0.5 text-xs font-bold text-fines-700" title="Super Admin v FinOS vidi vse strani">
+                          Super Admin
+                        </span>
+                      )}
                       {!u.finos && (
                         <span className="ml-2 rounded-full bg-warn-50 px-2 py-0.5 text-xs font-bold text-warn-700" title="V FinOS aplikacija zaposlenemu ni dodeljena">
                           FinOS
@@ -192,9 +197,9 @@ export function DostopUporabnikov() {
                     <td className="px-2 py-2 text-center">
                       <Kljukica
                         checked={t.vse}
-                        disabled={sem && t.vse}
+                        disabled={u.superAdmin || (sem && t.vse)}
                         onChange={() => preklopiVse(u)}
-                        hint={sem && t.vse ? "Sebi ne moreš odvzeti polnega dostopa" : t.vse ? "Omeji uporabnika na izbrane strani" : "Dovoli vse strani, tudi nove"}
+                        hint={u.superAdmin ? "Super Admin v FinOS vidi vse strani" : sem && t.vse ? "Sebi ne moreš odvzeti polnega dostopa" : t.vse ? "Omeji uporabnika na izbrane strani" : "Dovoli vse strani, tudi nove"}
                       />
                     </td>
                     {STRANI.map((s, i) => {
@@ -207,7 +212,9 @@ export function DostopUporabnikov() {
                               disabled={zaklenjeno}
                               onChange={() => preklopiStran(u, s.item.href)}
                               hint={
-                                t.vse
+                                u.superAdmin
+                                  ? "Super Admin v FinOS vidi vse strani"
+                                  : t.vse
                                   ? "Uporabnik ima vse strani (izklopi Vse)"
                                   : zaklenjeno
                                     ? "Sebi ne moreš odvzeti nastavitev"

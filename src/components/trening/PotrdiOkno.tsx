@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { BadgeCheck, Lock } from "lucide-react";
-import { kljucOcene, opisOcene, poskusiZa, prenizka, povprecje, videiModela, type AiModel, type TreningModel } from "@/lib/trening";
+import { opisOcene, prenizka, privzetaIzbira, type AiModel, type TreningModel } from "@/lib/trening";
 import { potrdiDruzino } from "@/lib/treningApi";
 import { zakleniDruzino, type Druzina } from "@/lib/druzine";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ErrorText, WarningText } from "@/components/ui/Notice";
 import { Kljucavnica, MIN_OCENA_BESEDILO, OdkleniOcenoOkno } from "./OdkleniOceno";
+import { KorakiKrog, KorakiOpozorilo, type KorakiVidea } from "./KorakiNapredek";
 import { POLJE, OZNAKA } from "./NastavitveAi";
 import { datumCas, podatki } from "./oblika";
 
@@ -43,29 +44,9 @@ export function PotrdiOkno({
   const [delam, setDelam] = useState(false);
   const [napaka, setNapaka] = useState<string | null>(null);
 
-  const privzet = (k: string) => !!ai.find((a) => a.koda === k)?.privzet;
-  const videi = videiModela(model).map((v) => ({
-    ...v,
-    // najnovejši poskusi najprej; ponudimo samo poskuse z videom
-    moznosti: model.ai
-      .flatMap((k) => poskusiZa(model, k, v.koda).filter((p) => p.video))
-      .sort((a, b) => b.poskus.localeCompare(a.poskus) || Number(privzet(b.ai)) - Number(privzet(a.ai)))
-      .map((p) => ({
-        kljuc: `${p.ai}/${p.poskus}`,
-        naziv: `${ai.find((a) => a.koda === p.ai)?.naziv ?? p.ai} · poskus ${p.poskus}`,
-        ocena: povprecje(model.ocene[kljucOcene(p.ai, p.poskus, v.koda)]),
-      })),
-  }));
-
+  const videi = privzetaIzbira(model, ai, obstojeca?.videi ?? null);
   const [izbira, setIzbira] = useState<Record<string, Izbira>>(() =>
-    Object.fromEntries(
-      videi.map((v) => {
-        const prej = obstojeca?.videi.find((x) => x.koda === v.koda);
-        const najboljsi = [...v.moznosti].sort((a, b) => (b.ocena ?? 0) - (a.ocena ?? 0))[0];
-        const prejsnji = v.moznosti.find((m) => prej && m.kljuc === `${prej.ai}/${prej.poskus}`);
-        return [v.koda, { vklopljen: obstojeca ? !!prej : v.moznosti.length > 0, poskus: (prejsnji ?? najboljsi)?.kljuc ?? "" }];
-      }),
-    ),
+    Object.fromEntries(videi.map((v) => [v.koda, { vklopljen: v.vklopljen, poskus: v.izbran?.kljuc ?? "" }])),
   );
   const nastavi = (k: string, s: Partial<Izbira>) => setIzbira((x) => ({ ...x, [k]: { ...x[k], ...s } }));
 
@@ -76,6 +57,10 @@ export function PotrdiOkno({
   const nizki = izbrani
     .map((v) => ({ naziv: v.naziv, ocena: v.moznosti.find((x) => x.kljuc === izbira[v.koda].poskus)?.ocena ?? null }))
     .filter((v) => prenizka(v.ocena));
+  const koraki: KorakiVidea[] = izbrani.flatMap((v) => {
+    const p = v.moznosti.find((x) => x.kljuc === izbira[v.koda].poskus);
+    return p ? [{ naziv: v.naziv, poskus: p.naziv, napredek: p.napredek }] : [];
+  });
   const zaklenjeno = nizki.length > 0 && !odklenjeno;
   // Esc zapre najprej vprašanje, šele nato okno
   const zapri = () => (vprasam ? setVprasam(false) : onClose());
@@ -134,6 +119,7 @@ export function PotrdiOkno({
           <Button className="ml-auto" variant="neutral" hint="Zapri okno brez potrditve" onClick={onClose}>
             Prekliči
           </Button>
+          <KorakiKrog videi={koraki} />
           {nizki.length > 0 && <Kljucavnica odklenjeno={odklenjeno} onOdkleni={() => setVprasam(true)} onZakleni={() => setOdklenjeno(false)} />}
           <Button
             variant="success"
@@ -247,6 +233,7 @@ export function PotrdiOkno({
             {odklenjeno ? "Odklenjeno kljub oceni" : "Potrditev je zaklenjena, ker je ocena"} pod {MIN_OCENA_BESEDILO} - {nizki.map((v) => opisOcene(v.naziv, v.ocena)).join("; ")}.
           </WarningText>
         )}
+        <KorakiOpozorilo videi={koraki} />
         {napaka && <ErrorText>{napaka}</ErrorText>}
         <OdkleniOcenoOkno
           open={vprasam}

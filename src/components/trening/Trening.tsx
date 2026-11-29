@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { BadgeCheck, BookOpen, Bot, Boxes, ChevronDown, CloudUpload, FileBox, FolderOpen, Image as ImageIcon, LayoutList, Lock, Pause, Play, Plus, Puzzle, RefreshCw, Settings, Sparkles } from "lucide-react";
-import { CELOTA, naslednjiPoskus, oceneVideov, opisOcene, prenizka, poskusiZa, videiModela, vsiPoskusi, type AiKoda, type Ocena, type TreningIndeks } from "@/lib/trening";
+import { CELOTA, naslednjiPoskus, oceneVideov, opisOcene, prenizka, privzetaIzbira, poskusiZa, videiModela, vsiPoskusi, type AiKoda, type Ocena, type TreningIndeks } from "@/lib/trening";
 import { naloziIndeks, objaviTrening, shraniOceno, urlDatoteke, ustvariSliko } from "@/lib/treningApi";
 import { naloziObjavljeno, zadnjaObjava } from "@/lib/treningObjava";
 import { naloziDruzine, zakleniDruzino, type Druzina } from "@/lib/druzine";
@@ -17,6 +17,7 @@ import { NovModelOkno } from "./NovModelOkno";
 import { AiModelaOkno, NastavitveAiOkno } from "./NastavitveAi";
 import { PolizdelkiUrejevalnik } from "./PolizdelkiUrejevalnik";
 import { Porocilo } from "./Porocilo";
+import { KorakiKrog } from "./KorakiNapredek";
 import { Kljucavnica, MIN_OCENA_BESEDILO, OdkleniOcenoOkno } from "./OdkleniOceno";
 import { PotrdiOkno } from "./PotrdiOkno";
 import { PoskusPanel } from "./PoskusPanel";
@@ -120,6 +121,11 @@ export function Trening() {
   const nizkaOcena = ocene.every((o) => prenizka(o.ocena));
   const odklenjeno = !!model && odklenjen === model.id;
   const potrjena = model && druzine?.find((d) => d.model_koda === model.id && d.objavljena);
+  const korakiVidea = model
+    ? privzetaIzbira(model, aiji, druzine?.find((d) => d.model_koda === model.id)?.videi ?? null).flatMap((v) =>
+        v.vklopljen && v.izbran ? [{ naziv: v.naziv, poskus: v.izbran.naziv, napredek: v.izbran.napredek }] : [],
+      )
+    : [];
   const POLIZDELKI = "__polizdelki";
   const zeljen = model ? delModela[model.id] : undefined;
   const del = zeljen === POLIZDELKI || videiM.some((v) => v.koda === zeljen) ? zeljen! : (videiM[0]?.koda ?? CELOTA);
@@ -342,6 +348,7 @@ export function Trening() {
                       <Button variant="neutral" icon={Bot} hint="Izberi AI-je za ta model" onClick={() => lahkoZapustim() && setOkno("ai")}>
                         AI-ji modela
                       </Button>
+                      <KorakiKrog videi={korakiVidea} />
                       {/* zaklepanje slabe družine ne sme zahtevati odklepanja nizke ocene */}
                       {nizkaOcena && !odklenjeno && potrjena && (
                         <Button variant="danger" icon={Lock} hint={`Zakleni družino ${potrjena.naziv} za nove zahteve`} onClick={() => zakleni(potrjena)}>

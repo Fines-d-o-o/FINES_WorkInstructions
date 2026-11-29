@@ -9,6 +9,22 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    verzija: "7.04",
+    datum: "29. 11. 2026",
+    spremembe: [
+      "AI trening, zavihek Koraki: trak potrjenih korakov 0-100 % (vsak korak je vreden 100 / število korakov). Korak je potrjen, ko nova generacija nima več odprtih vprašanj zanj.",
+      "Krogec ob gumbu Potrdi za generiranje se polni z deležem potrjenih korakov; pod 85 % okno opozori na možna odstopanja pri generaciji (potrditve ne zaklene).",
+    ],
+  },
+  {
+    verzija: "7.03",
+    datum: "29. 11. 2026",
+    spremembe: [
+      "Izhod odjavi uporabnika in pokaže prijavno okno; zavihka brskalnika ne zapre več.",
+      "Super Admin iz FinOS vidi vse strani ne glede na Dostop uporabnikov; v tabeli ima oznako Super Admin in zaklenjene kljukice. Potrebna migracija 008_super_admin.sql.",
+    ],
+  },
+  {
     verzija: "7.02",
     datum: "29. 11. 2026",
     spremembe: [
