@@ -2,31 +2,26 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Plus, UploadCloud, X } from "lucide-react";
+import { vKodo, type AiModel } from "@/lib/trening";
 import { ustvariModel } from "@/lib/treningApi";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ErrorText } from "@/components/ui/Notice";
+import { IzbiraAi } from "./NastavitveAi";
 import { velikost } from "./oblika";
 
 const POLJE =
   "h-10 w-full rounded-lg border border-ink-200 px-3 text-sm font-normal focus:border-fines-500 focus:outline-none focus:ring-2 focus:ring-fines-100";
 
-/** "Omara FBM-40S" -> "omara-fbm-40s" */
-const vId = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
-
 /** Nov model za trening: mapa trening/modeli/<id>/ z model.json, STEP datoteke gredo v vhod/. */
-export function NovModelOkno({ open, onClose, onUstvarjen }: { open: boolean; onClose: () => void; onUstvarjen: (id: string) => void }) {
+export function NovModelOkno({ open, ai, onClose, onUstvarjen }: { open: boolean; ai: AiModel[]; onClose: () => void; onUstvarjen: (id: string) => void }) {
   const [naziv, setNaziv] = useState("");
   const [id, setId] = useState("");
   const [idRocno, setIdRocno] = useState(false);
   const [opis, setOpis] = useState("");
+  const [izbraniAi, setIzbraniAi] = useState<string[] | null>(null);
+  const naVoljo = ai.filter((a) => a.aktiven);
+  const izbrani = (izbraniAi ?? naVoljo.filter((a) => a.privzet).map((a) => a.koda)).filter((k) => naVoljo.some((a) => a.koda === k));
   const [datoteke, setDatoteke] = useState<File[]>([]);
   const [nadOknom, setNadOknom] = useState(false);
   const [delam, setDelam] = useState(false);
@@ -40,13 +35,14 @@ export function NovModelOkno({ open, onClose, onUstvarjen }: { open: boolean; on
     setDelam(true);
     setNapaka(null);
     try {
-      await ustvariModel(id, naziv, opis, datoteke);
+      await ustvariModel(id, naziv, opis, izbrani, datoteke);
       onUstvarjen(id);
       setNaziv("");
       setId("");
       setIdRocno(false);
       setOpis("");
       setDatoteke([]);
+      setIzbraniAi(null);
     } catch (err) {
       setNapaka((err as Error).message);
     } finally {
@@ -70,7 +66,7 @@ export function NovModelOkno({ open, onClose, onUstvarjen }: { open: boolean; on
             variant="success"
             icon={Plus}
             hint="Ustvari mapo modela in shrani datoteke"
-            disabled={delam || !id || !naziv}
+            disabled={delam || !id || !naziv || !izbrani.length}
           >
             {delam ? "Shranjujem ..." : "Dodaj model"}
           </Button>
@@ -85,7 +81,7 @@ export function NovModelOkno({ open, onClose, onUstvarjen }: { open: boolean; on
             value={naziv}
             onChange={(e) => {
               setNaziv(e.target.value);
-              if (!idRocno) setId(vId(e.target.value));
+              if (!idRocno) setId(vKodo(e.target.value));
             }}
             title="Naziv sestava, npr. Omara FBM-40S"
             className={POLJE}
@@ -119,7 +115,16 @@ export function NovModelOkno({ open, onClose, onUstvarjen }: { open: boolean; on
         </label>
 
         <div>
-          <div className="mb-1 text-xs font-semibold text-ink-600">3D model (STEP) in priloge</div>
+          <div className="mb-1 text-xs font-semibold text-ink-600">AI-ji za trening</div>
+          {naVoljo.length ? (
+            <IzbiraAi ai={naVoljo} izbrani={izbrani} onChange={setIzbraniAi} />
+          ) : (
+            <ErrorText>Noben AI ni na voljo - vklopi ga v Nastavitvah.</ErrorText>
+          )}
+        </div>
+
+        <div>
+          <div className="mb-1 text-xs font-semibold text-ink-600">3D model (STEP), kosovnica in priloge</div>
           <button
             type="button"
             title="Izberi STEP datoteko ali jo povleci sem"
@@ -139,7 +144,7 @@ export function NovModelOkno({ open, onClose, onUstvarjen }: { open: boolean; on
             }`}
           >
             <UploadCloud className="h-6 w-6 shrink-0 text-ink-400" aria-hidden />
-            <span className="text-ink-600">Povleci .step / .stp sem ali klikni. Datoteke ostanejo samo na tem računalniku (vhod/).</span>
+            <span className="text-ink-600">Povleci .step / .stp in kosovnico .xlsx sem ali klikni. Datoteke ostanejo samo na tem računalniku (vhod/).</span>
           </button>
           <input ref={input} type="file" multiple hidden onChange={(e) => dodaj(e.target.files)} />
           {datoteke.length > 0 && (

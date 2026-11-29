@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { BookOpen, ChevronDown, CloudUpload, FileBox, FolderOpen, Image as ImageIcon, LayoutList, Pause, Play, Plus, RefreshCw, SplitSquareHorizontal } from "lucide-react";
-import { AI_JI, naslednjiPoskus, type AiKoda, type Ocena, type TreningIndeks } from "@/lib/trening";
+import { BadgeCheck, BookOpen, Bot, Boxes, ChevronDown, CloudUpload, FileBox, FolderOpen, Image as ImageIcon, LayoutList, Lock, Pause, Play, Plus, Puzzle, RefreshCw, Settings, Sparkles } from "lucide-react";
+import { CELOTA, naslednjiPoskus, oceneVideov, opisOcene, prenizka, poskusiZa, videiModela, vsiPoskusi, type AiKoda, type Ocena, type TreningIndeks } from "@/lib/trening";
 import { naloziIndeks, objaviTrening, shraniOceno, urlDatoteke, ustvariSliko } from "@/lib/treningApi";
 import { naloziObjavljeno, zadnjaObjava } from "@/lib/treningObjava";
+import { naloziDruzine, zakleniDruzino, type Druzina } from "@/lib/druzine";
 import { Button } from "@/components/ui/Button";
 import { FilterIzbira, FilterPolje, FilterVrstica } from "@/components/ui/Filtri";
 import { ErrorText, Loading, WarningText } from "@/components/ui/Notice";
@@ -13,24 +14,29 @@ import { Zavihki } from "@/components/ui/Zavihki";
 import { useToast } from "@/components/ui/Toast";
 import { lahkoZapustim } from "@/lib/neshranjeno";
 import { NovModelOkno } from "./NovModelOkno";
-import { Besedilo, PoskusPanel } from "./PoskusPanel";
+import { AiModelaOkno, NastavitveAiOkno } from "./NastavitveAi";
+import { PolizdelkiUrejevalnik } from "./PolizdelkiUrejevalnik";
+import { Porocilo } from "./Porocilo";
+import { Kljucavnica, MIN_OCENA_BESEDILO, OdkleniOcenoOkno } from "./OdkleniOceno";
+import { PotrdiOkno } from "./PotrdiOkno";
+import { PoskusPanel } from "./PoskusPanel";
 import { PrimerjavaTabela, ocenaZa } from "./PrimerjavaTabela";
 import { TreningPregled } from "./TreningPregled";
 import { SlikaModela } from "./SlikaModela";
-import { datumCas, napakaJson, podatki, velikost } from "./oblika";
+import { datumCas, napakaJson, podatki, trakAi, velikost } from "./oblika";
 
 const SPOMIN_MODEL = "wi-trening-model";
 const POT = "/admin/trening";
-/** Naslov primerjave modela (vsak model ima svoj URL, da gumb nazaj vrne na pregled). */
+/** Naslov treninga modela (vsak model ima svoj URL, da gumb nazaj vrne na pregled). */
 export const treningHref = (id: string) => `${POT}/${encodeURIComponent(id)}`;
 
-type Pogled = "pregled" | "primerjava";
+type Pogled = "pregled" | "trening";
 
 /**
- * AI trening (training ground): isti 3D model obdelata GPT-6.2 Astra in Claude Fable 5.2
- * (vsak v svojem chatu v VS Code), tukaj pa izhode primerjaš drug ob drugem in jih oceniš.
+ * AI trening: vodja razvoja z izbranimi AI-ji trenira model (celoten izdelek in polizdelke), oceni poskuse
+ * in model potrdi za generiranje - takrat se družina odklene v AI generiranju videov.
  * Lokalno: vse akcije (prompt, ocena, nov model, objava). Produkcija: objavljena kopija, samo pregled.
- * Pogled je v URL: /admin/trening = Pregled, /admin/trening/<model> = Primerjava tega modela.
+ * Pogled je v URL: /admin/trening = Pregled, /admin/trening/<model> = Trening tega modela.
  */
 export function Trening() {
   const notify = useToast();
@@ -43,13 +49,19 @@ export function Trening() {
   const [objavljam, setObjavljam] = useState(false);
   const [risem, setRisem] = useState(false);
   // Primerjava brez modelov nima URL modela -> prazno stanje samo v pogledu.
-  const [praznaPrimerjava, setPraznaPrimerjava] = useState(false);
+  const [prazenTrening, setPrazenTrening] = useState(false);
   const [napaka, setNapaka] = useState<string | null>(null);
   const [osvezujem, setOsvezujem] = useState(false);
   // Izbran poskus in dolžina videa po modelu (`model/ai`), da ob nazaj / naprej ostane izbira modela.
   const [izbira, setIzbira] = useState<Record<string, string>>({});
   const [dolzine, setDolzine] = useState<Record<string, number | null>>({});
   const [novModel, setNovModel] = useState(false);
+  const [delModela, setDelModela] = useState<Record<string, string>>({});
+  const [druzine, setDruzine] = useState<Druzina[] | null>(null);
+  const [druzineNapaka, setDruzineNapaka] = useState<string | null>(null);
+  const [okno, setOkno] = useState<"nastavitve" | "ai" | "potrdi" | "odkleni" | null>(null);
+  // model, ki mu je vodja v tej seji odklenil potrditev kljub nizki oceni
+  const [odklenjen, setOdklenjen] = useState<string | null>(null);
   const videi = useRef<Partial<Record<AiKoda, HTMLVideoElement | null>>>({});
 
   const nalozi = useCallback(async () => {
@@ -67,6 +79,14 @@ export function Trening() {
         setObjavljeno(await zadnjaObjava());
       }
       setNapaka(null);
+      // trening deluje tudi brez tabele družin (migracija 006)
+      try {
+        setDruzine(await naloziDruzine());
+        setDruzineNapaka(null);
+      } catch (e) {
+        setDruzine(null);
+        setDruzineNapaka((e as Error).message);
+      }
     } catch (e) {
       setNapaka((e as Error).message);
     } finally {
@@ -79,7 +99,7 @@ export function Trening() {
     nalozi();
   }, [nalozi]);
 
-  // Zadnji odprt model -> zavihek Primerjava ga odpre znova.
+  // Zadnji odprt model -> zavihek Trening ga odpre znova.
   useEffect(() => {
     if (modelId) window.localStorage.setItem(SPOMIN_MODEL, modelId);
   }, [modelId]);
@@ -90,13 +110,25 @@ export function Trening() {
 
   const modeli = indeks.modeli;
   const lokalno = indeks.vir === "lokalno";
-  const pogled: Pogled = modelId || praznaPrimerjava ? "primerjava" : "pregled";
+  const pogled: Pogled = modelId || prazenTrening ? "trening" : "pregled";
   const model = modelId ? (modeli.find((m) => m.id === modelId) ?? null) : null;
 
-  /** Odpre primerjavo modela (nov vnos v zgodovini; `zamenjaj` = izbira v filtru Model). */
+  const aiji = indeks.ai;
+  const aiModela = aiji.filter((a) => model?.ai.includes(a.koda));
+  const videiM = model ? videiModela(model) : [];
+  const ocene = model ? oceneVideov(model) : [];
+  const nizkaOcena = ocene.every((o) => prenizka(o.ocena));
+  const odklenjeno = !!model && odklenjen === model.id;
+  const potrjena = model && druzine?.find((d) => d.model_koda === model.id && d.objavljena);
+  const POLIZDELKI = "__polizdelki";
+  const zeljen = model ? delModela[model.id] : undefined;
+  const del = zeljen === POLIZDELKI || videiM.some((v) => v.koda === zeljen) ? zeljen! : (videiM[0]?.koda ?? CELOTA);
+  const kljuc = (ai: AiKoda) => `${model?.id}/${del}/${ai}`;
+
+  /** Odpre trening modela (nov vnos v zgodovini; `zamenjaj` = izbira v filtru Model). */
   function odpriModel(id: string, zamenjaj = false) {
     if (!lahkoZapustim()) return;
-    setPraznaPrimerjava(false);
+    setPrazenTrening(false);
     if (zamenjaj) router.replace(treningHref(id));
     else router.push(treningHref(id));
   }
@@ -104,14 +136,24 @@ export function Trening() {
   function izberiPogled(p: Pogled) {
     if (p === pogled || !lahkoZapustim()) return;
     if (p === "pregled") {
-      setPraznaPrimerjava(false);
+      setPrazenTrening(false);
       if (modelId) router.push(POT);
       return;
     }
     const shranjen = window.localStorage.getItem(SPOMIN_MODEL);
     const cilj = modeli.find((m) => m.id === shranjen) ?? modeli[modeli.length - 1];
     if (cilj) router.push(treningHref(cilj.id));
-    else setPraznaPrimerjava(true);
+    else setPrazenTrening(true);
+  }
+
+  async function zakleni(d: Druzina) {
+    try {
+      await zakleniDruzino(d.id);
+      notify("success", `Družina ${d.naziv} je zaklenjena.`);
+      await nalozi();
+    } catch (e) {
+      notify("error", (e as Error).message);
+    }
   }
 
   async function izrisiSliko(id: string) {
@@ -141,15 +183,15 @@ export function Trening() {
   }
 
   const izbran = (ai: AiKoda) => {
-    const p = model?.poskusi[ai] ?? [];
-    return p.find((x) => x.poskus === izbira[`${model?.id}/${ai}`]) ?? p[p.length - 1] ?? null;
+    const p = model ? poskusiZa(model, ai, del) : [];
+    return p.find((x) => x.poskus === izbira[kljuc(ai)]) ?? p[p.length - 1] ?? null;
   };
 
   async function oceni(ai: AiKoda, o: Ocena) {
     const p = izbran(ai);
     if (!model || !p) return;
     try {
-      await shraniOceno(model.id, ai, p.poskus, o);
+      await shraniOceno(model.id, ai, p.poskus, o, del);
       notify("success", "Ocena je shranjena.");
       await nalozi();
     } catch (e) {
@@ -157,15 +199,15 @@ export function Trening() {
     }
   }
 
-  const vsiVidei = () => AI_JI.map((a) => videi.current[a.koda]).filter((v): v is HTMLVideoElement => !!v);
-  function predvajajOba() {
+  const vsiVidei = () => aiModela.map((a) => videi.current[a.koda]).filter((v): v is HTMLVideoElement => !!v);
+  function predvajajVse() {
     for (const v of vsiVidei()) {
       v.currentTime = 0;
       v.play().catch(() => {});
     }
   }
-  const ustaviOba = () => vsiVidei().forEach((v) => v.pause());
-  const obaVidea = AI_JI.every((a) => izbran(a.koda)?.video);
+  const ustaviVse = () => vsiVidei().forEach((v) => v.pause());
+  const vecVideov = aiModela.filter((a) => izbran(a.koda)?.video).length > 1;
 
   const info = model ? podatki(model.info) : null;
 
@@ -175,7 +217,7 @@ export function Trening() {
         <div className="min-w-[min(100%,18rem)] flex-1">
           <h1 className="text-xl font-bold text-ink-900">AI trening</h1>
           <p className="text-sm text-ink-500">
-            Isti 3D model obdelata Astra in Fable, tukaj primerjaš video navodila in jih oceniš.{" "}
+            Treniraj AI na modelu, oceni video navodila in potrdi družino za generiranje.{" "}
             {lokalno ? "Lokalni strežnik - podatki z diska." : "Produkcija - objavljena kopija, samo pregled."}{" "}
             {objavljeno ? `Zadnja objava: ${datumCas(objavljeno)}.` : lokalno ? "Na produkciji še ni objave." : ""}
           </p>
@@ -185,7 +227,7 @@ export function Trening() {
             variant="sync"
             icon={RefreshCw}
             hint={lokalno ? "Ponovno preberi mapo trening z diska" : "Ponovno preberi objavljene podatke"}
-            onClick={nalozi}
+            onClick={() => lahkoZapustim() && nalozi()}
             disabled={osvezujem}
           >
             {osvezujem ? "Berem ..." : "Osveži"}
@@ -198,12 +240,16 @@ export function Trening() {
               <Button variant="success" icon={Plus} hint="Dodaj nov 3D model za trening" onClick={() => setNovModel(true)}>
                 Nov model
               </Button>
+              <Button variant="neutral" icon={Settings} hint="Nastavi AI-je za trening" onClick={() => lahkoZapustim() && setOkno("nastavitve")}>
+                Nastavitve
+              </Button>
             </>
           )}
         </div>
       </div>
 
       {napaka && <ErrorText>{napaka}</ErrorText>}
+      {druzineNapaka && <WarningText>Družin za generiranje ni mogoče prebrati: {druzineNapaka}</WarningText>}
 
       <div>
         <Zavihki<Pogled>
@@ -212,7 +258,7 @@ export function Trening() {
           onChange={izberiPogled}
           zavihki={[
             { koda: "pregled", label: "Pregled", icon: LayoutList, hint: "Pregled vseh treningov in poskusov" },
-            { koda: "primerjava", label: "Primerjava", icon: SplitSquareHorizontal, hint: "Primerjaj poskusa Astre in Fable" },
+            { koda: "trening", label: "Trening", icon: Sparkles, hint: "Trening izbranega modela in polizdelkov" },
           ]}
         />
         <div className="fp-card flex min-w-0 flex-col gap-4 rounded-tl-none p-3 sm:p-4">
@@ -220,23 +266,25 @@ export function Trening() {
             <>
               <TreningPregled
                 modeli={modeli}
+                ai={aiji}
+                druzine={druzine}
                 url={url.f}
                 href={treningHref}
               />
               <details className="group rounded-lg border border-ink-200 p-3">
                 <summary
                   className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-ink-800"
-                  title="Pokaži skupno znanje, ki ga bereta oba AI-ja"
+                  title="Pokaži skupno znanje, ki ga berejo vsi AI-ji"
                 >
                   <BookOpen className="h-4 w-4 text-fines-500" aria-hidden />
                   Skupno znanje (trening/ZNANJE.md)
                   <ChevronDown className="ml-auto h-4 w-4 text-ink-500 transition-transform group-open:rotate-180" aria-hidden />
                 </summary>
                 <p className="mt-2 text-xs text-ink-500">
-                  Potrjena pravila in spoznanja, ki jih bereta oba AI-ja. Predloge AI-ja najdeš v zavihku Spoznanja; dobre prenesi v ZNANJE.md.
+                  Potrjena pravila in spoznanja, ki jih berejo vsi AI-ji. Predloge AI-ja najdeš v zavihku Spoznanja; dobre prenesi v ZNANJE.md.
                 </p>
                 <div className="mt-2">
-                  {indeks.znanje ? <Besedilo>{indeks.znanje}</Besedilo> : <WarningText>Manjka trening/ZNANJE.md.</WarningText>}
+                  {indeks.znanje ? <Porocilo>{indeks.znanje}</Porocilo> : <WarningText>Manjka trening/ZNANJE.md.</WarningText>}
                 </div>
               </details>
             </>
@@ -255,8 +303,8 @@ export function Trening() {
                 <>
                   <p className="text-sm text-ink-600">
                     Dodaj prvi 3D model (STEP). Aplikacija ustvari mapo{" "}
-                    <code className="rounded bg-ink-100 px-1">trening/modeli/&lt;id&gt;/</code>, nato v oba chata prilepiš prompt in
-                    primerjaš rezultate.
+                    <code className="rounded bg-ink-100 px-1">trening/modeli/&lt;id&gt;/</code>, nato v chat izbranega AI
+                    prilepiš prompt.
                   </p>
                   <Button variant="success" icon={Plus} hint="Dodaj nov 3D model za trening" onClick={() => setNovModel(true)}>
                     Nov model
@@ -274,16 +322,49 @@ export function Trening() {
                   value={model.id}
                   options={modeli.map((m) => ({ value: m.id, label: podatki(m.info)?.naziv ?? m.id }))}
                   onChange={(id) => odpriModel(id, true)}
-                  hint="Izberi 3D model za primerjavo"
+                  hint="Izberi 3D model za trening"
                 />
-                {obaVidea && (
+                {vecVideov && (
                   <FilterPolje label="Videa">
                     <div className="flex flex-wrap gap-2">
-                      <Button icon={Play} hint="Predvajaj oba videa hkrati od začetka" onClick={predvajajOba}>
-                        Predvajaj oba
+                      <Button icon={Play} hint="Predvajaj vse videe hkrati od začetka" onClick={predvajajVse}>
+                        Predvajaj vse
                       </Button>
-                      <Button variant="neutral" icon={Pause} hint="Ustavi predvajanje obeh videov" onClick={ustaviOba}>
-                        Ustavi oba
+                      <Button variant="neutral" icon={Pause} hint="Ustavi predvajanje vseh videov" onClick={ustaviVse}>
+                        Ustavi vse
+                      </Button>
+                    </div>
+                  </FilterPolje>
+                )}
+                {lokalno && (
+                  <FilterPolje className="ml-auto">
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="neutral" icon={Bot} hint="Izberi AI-je za ta model" onClick={() => lahkoZapustim() && setOkno("ai")}>
+                        AI-ji modela
+                      </Button>
+                      {/* zaklepanje slabe družine ne sme zahtevati odklepanja nizke ocene */}
+                      {nizkaOcena && !odklenjeno && potrjena && (
+                        <Button variant="danger" icon={Lock} hint={`Zakleni družino ${potrjena.naziv} za nove zahteve`} onClick={() => zakleni(potrjena)}>
+                          Zakleni družino
+                        </Button>
+                      )}
+                      {druzine && nizkaOcena && (
+                        <Kljucavnica odklenjeno={odklenjeno} onOdkleni={() => setOkno("odkleni")} onZakleni={() => setOdklenjen(null)} />
+                      )}
+                      <Button
+                        variant="success"
+                        icon={BadgeCheck}
+                        hint={
+                          !druzine
+                            ? "Družin ni mogoče prebrati iz baze"
+                            : nizkaOcena && !odklenjeno
+                              ? `Ocena je pod ${MIN_OCENA_BESEDILO} - najprej odkleni ključavnico`
+                              : "Potrdi model in odkleni generiranje razvojnikom"
+                        }
+                        onClick={() => lahkoZapustim() && setOkno("potrdi")}
+                        disabled={!druzine || (nizkaOcena && !odklenjeno)}
+                      >
+                        Potrdi za generiranje
                       </Button>
                     </div>
                   </FilterPolje>
@@ -306,6 +387,14 @@ export function Trening() {
                     {info?.zahteva_id ? ` · zahteva #${info.zahteva_id}` : ""}
                     {info?.oddal ? ` · oddal ${info.oddal}` : ""}
                   </p>
+                  {(druzine ?? [])
+                    .filter((d) => d.model_koda === model.id)
+                    .map((d) => (
+                      <p key={d.id} className={`mt-1 text-sm font-semibold ${d.objavljena ? "text-ok-600" : "text-ink-500"}`}>
+                        {d.objavljena ? `Potrjeno za generiranje: ${d.naziv} (${datumCas(d.objavljeno_at ?? undefined)})` : `Družina ${d.naziv} je zaklenjena`}
+                      </p>
+                    ))}
+                  {info?.druzina && <p className="mt-1 text-sm text-ink-600">Družina zahteve: {info.druzina}</p>}
                   {info?.opis && <p className="mt-2 whitespace-pre-wrap text-sm text-ink-700">{info.opis}</p>}
                   {napakaJson(model.info) && <ErrorText className="mt-2">model.json: {napakaJson(model.info)}</ErrorText>}
                 </div>
@@ -330,48 +419,128 @@ export function Trening() {
                 )}
               </section>
 
-              <div className="grid items-start gap-4 lg:grid-cols-2">
-                {AI_JI.map((a) => (
-                  <PoskusPanel
-                    key={`${model.id}/${a.koda}`}
-                    ai={a.koda}
-                    modelId={model.id}
-                    poskusi={model.poskusi[a.koda]}
-                    izbran={izbran(a.koda)}
-                    onIzberi={(p) => {
-                      setIzbira((s) => ({ ...s, [`${model.id}/${a.koda}`]: p }));
-                      setDolzine((s) => ({ ...s, [`${model.id}/${a.koda}`]: null }));
-                    }}
-                    naslednji={naslednjiPoskus(model.poskusi[a.koda])}
-                    ocena={ocenaZa(model.ocene, a.koda, izbran(a.koda))}
-                    onShraniOceno={(o) => oceni(a.koda, o)}
-                    url={url.f}
-                    samoBranje={!lokalno}
-                    videoRef={(el) => {
-                      videi.current[a.koda] = el;
-                    }}
-                    onDolzina={(s) => setDolzine((d) => ({ ...d, [`${model.id}/${a.koda}`]: s }))}
-                  />
-                ))}
+              <div className="min-w-0">
+                <Zavihki
+                  label="Videi modela"
+                  value={del}
+                  onChange={(k) => k !== del && lahkoZapustim() && setDelModela((d) => ({ ...d, [model.id]: k }))}
+                  zavihki={[
+                    ...videiM.map((v) => ({
+                      koda: v.koda,
+                      label: v.naziv,
+                      icon: v.koda === CELOTA ? Boxes : Puzzle,
+                      hint: v.koda === CELOTA ? "Trening videa celotnega izdelka" : `Trening polizdelka ${v.naziv}`,
+                    })),
+                    { koda: POLIZDELKI, label: "Definicija polizdelkov", icon: Settings, hint: "Določi polizdelke iz STEP in kosovnice" },
+                  ]}
+                />
+                <div className="flex min-w-0 flex-col gap-4 rounded-b-xl rounded-tr-xl border border-ink-200 bg-white p-3 sm:p-4">
+                  {del === POLIZDELKI ? (
+                    <PolizdelkiUrejevalnik key={model.id} model={model} samoBranje={!lokalno} onShranjeno={nalozi} />
+                  ) : (
+                    <>
+                      <div className={`grid min-w-0 items-start gap-4 ${aiModela.length > 2 ? "lg:grid-cols-2 2xl:grid-cols-3" : aiModela.length > 1 ? "lg:grid-cols-2" : ""}`}>
+                        {aiModela.map((a) => (
+                          <PoskusPanel
+                            key={kljuc(a.koda)}
+                            ai={a}
+                            trak={trakAi(aiji, a.koda)}
+                            model={model}
+                            del={del}
+                            poskusi={poskusiZa(model, a.koda, del)}
+                            izbran={izbran(a.koda)}
+                            onIzberi={(p) => {
+                              if (!lahkoZapustim()) return;
+                              setIzbira((s) => ({ ...s, [kljuc(a.koda)]: p }));
+                              setDolzine((s) => ({ ...s, [kljuc(a.koda)]: null }));
+                            }}
+                            naslednji={naslednjiPoskus(poskusiZa(model, a.koda, del))}
+                            ocena={ocenaZa(model.ocene, a.koda, izbran(a.koda), del)}
+                            onShraniOceno={(o) => oceni(a.koda, o)}
+                            url={url.f}
+                            samoBranje={!lokalno}
+                            videoRef={(el) => {
+                              videi.current[a.koda] = el;
+                            }}
+                            onDolzina={(s) => setDolzine((d) => ({ ...d, [kljuc(a.koda)]: s }))}
+                          />
+                        ))}
+                      </div>
+                      {aiModela.length === 0 && <WarningText>Za model ni izbran noben AI. Klikni AI-ji modela.</WarningText>}
+                      {aiModela.length > 1 && (
+                        <PrimerjavaTabela
+                          ai={aiModela}
+                          strani={Object.fromEntries(
+                            aiModela.map((a) => [
+                              a.koda,
+                              { poskus: izbran(a.koda), ocena: ocenaZa(model.ocene, a.koda, izbran(a.koda), del), dolzina: dolzine[kljuc(a.koda)] ?? null },
+                            ]),
+                          )}
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-
-              <PrimerjavaTabela
-                strani={
-                  Object.fromEntries(
-                    AI_JI.map((a) => [
-                      a.koda,
-                      { poskus: izbran(a.koda), ocena: ocenaZa(model.ocene, a.koda, izbran(a.koda)), dolzina: dolzine[`${model.id}/${a.koda}`] ?? null },
-                    ]),
-                  ) as Record<AiKoda, { poskus: ReturnType<typeof izbran>; ocena: Ocena | undefined; dolzina: number | null }>
-                }
-              />
             </>
           )}
         </div>
       </div>
 
+      {okno === "nastavitve" && (
+        <NastavitveAiOkno
+          ai={aiji}
+          onClose={() => setOkno(null)}
+          onShranjeno={async () => {
+            setOkno(null);
+            notify("success", "Nastavitve AI so shranjene.");
+            await nalozi();
+          }}
+        />
+      )}
+      {okno === "ai" && model && (
+        <AiModelaOkno
+          modelId={model.id}
+          ai={aiji}
+          izbrani={model.ai}
+          zaklenjeni={model.ai.filter((k) => vsiPoskusi(model, k).length > 0)}
+          onClose={() => setOkno(null)}
+          onShranjeno={async () => {
+            setOkno(null);
+            notify("success", "AI-ji modela so shranjeni.");
+            await nalozi();
+          }}
+        />
+      )}
+      {okno === "potrdi" && model && druzine && (
+        <PotrdiOkno
+          model={model}
+          ai={aiji}
+          druzine={druzine}
+          odklenjenoPrej={odklenjeno}
+          onClose={() => setOkno(null)}
+          onPotrjeno={async (sporocilo) => {
+            setOkno(null);
+            setOdklenjen(null);
+            notify("success", sporocilo);
+            await nalozi();
+          }}
+        />
+      )}
+      {model && (
+        <OdkleniOcenoOkno
+          open={okno === "odkleni"}
+          razlogi={ocene.map((o) => opisOcene(o.naziv, o.ocena))}
+          onClose={() => setOkno(null)}
+          onOdkleni={() => {
+            setOdklenjen(model.id);
+            setOkno(null);
+          }}
+        />
+      )}
       <NovModelOkno
         open={novModel}
+        ai={aiji}
         onClose={() => setNovModel(false)}
         onUstvarjen={async (id) => {
           setNovModel(false);

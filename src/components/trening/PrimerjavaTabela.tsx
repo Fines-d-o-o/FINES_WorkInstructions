@@ -1,24 +1,24 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
-import { AI_JI, KRITERIJI, kljucOcene, povprecje, type AiKoda, type Ocena, type Poskus } from "@/lib/trening";
+import { CELOTA, KRITERIJI, kljucOcene, povprecje, type AiKoda, type AiModel, type Ocena, type Poskus } from "@/lib/trening";
 import { TabelaOkvir } from "@/components/ui/Tabela";
 import { AiLogo } from "./AiLogo";
 import { STATUS, casGeneracije, podatki, trajanje } from "./oblika";
 
 type Stran = { poskus: Poskus | null; ocena: Ocena | undefined; dolzina: number | null };
 
-/** Primerjava izbranih poskusov obeh AI-jev v eni tabeli; boljša ocena je zelena. */
-export function PrimerjavaTabela({ strani }: { strani: Record<AiKoda, Stran> }) {
+/** Primerjava izbranih poskusov dveh ali več AI-jev v eni tabeli; boljša ocena je zelena. */
+export function PrimerjavaTabela({ ai, strani }: { ai: AiModel[]; strani: Record<AiKoda, Stran> }) {
   const vrstica = (naslov: string, hint: string, celica: (s: Stran) => ReactNode, stevilo?: (s: Stran) => number | null) => {
-    const vrednosti = AI_JI.map((a) => stevilo?.(strani[a.koda]) ?? null);
+    const vrednosti = ai.map((a) => stevilo?.(strani[a.koda]) ?? null);
     const max = vrednosti.every((v) => v !== null) && new Set(vrednosti).size > 1 ? Math.max(...(vrednosti as number[])) : null;
     return (
       <tr className="border-b border-ink-100">
         <th scope="row" className="px-3 py-2 text-left font-semibold text-ink-700" title={hint}>
           {naslov}
         </th>
-        {AI_JI.map((a, i) => (
+        {ai.map((a, i) => (
           <td
             key={a.koda}
             className={`px-3 py-2 text-center ${max !== null && vrednosti[i] === max ? "bg-ok-50 font-bold text-ok-600" : "text-ink-800"}`}
@@ -35,16 +35,16 @@ export function PrimerjavaTabela({ strani }: { strani: Record<AiKoda, Stran> }) 
   return (
     <section aria-label="Primerjava">
       <h2 className="text-lg font-bold text-ink-900">Primerjava</h2>
-      <p className="mb-3 text-sm text-ink-500">Izbrana poskusa drug ob drugem (kriteriji v vrsticah, zato brez razvrščanja). Zeleno je boljša ocena.</p>
+      <p className="mb-3 text-sm text-ink-500">Izbrani poskusi drug ob drugem (kriteriji v vrsticah, zato brez razvrščanja). Zeleno je boljša ocena.</p>
       <TabelaOkvir>
         <table className="w-full min-w-[26rem] text-sm">
           <thead className="fp-thead">
             <tr>
               <th className="px-3 py-2">Kriterij</th>
-              {AI_JI.map((a) => (
+              {ai.map((a) => (
                 <th key={a.koda} className="px-3 py-2 text-center">
                   <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-white p-0.5 align-middle">
-                    <AiLogo ai={a.koda} className="h-5 w-5" />
+                    <AiLogo ai={a} className="h-5 w-5" />
                   </span>
                   {a.naziv}
                   {strani[a.koda].poskus && <span className="ml-1 font-normal text-ink-300">· {strani[a.koda].poskus!.poskus}</span>}
@@ -84,4 +84,4 @@ export function PrimerjavaTabela({ strani }: { strani: Record<AiKoda, Stran> }) 
   );
 }
 
-export const ocenaZa = (ocene: Record<string, Ocena>, ai: AiKoda, p: Poskus | null) => (p ? ocene[kljucOcene(ai, p.poskus)] : undefined);
+export const ocenaZa = (ocene: Record<string, Ocena>, ai: AiKoda, p: Poskus | null, del = CELOTA) => (p ? ocene[kljucOcene(ai, p.poskus, del)] : undefined);

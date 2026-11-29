@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AI_JI, kljucOcene, povprecje, type AiKoda, type TreningModel } from "@/lib/trening";
+import { polizdelkiModela, povprecje, vsiPoskusi, type AiKoda, type AiModel, type TreningModel } from "@/lib/trening";
+import type { Druzina } from "@/lib/druzine";
 import { ujemaIskanje } from "@/lib/iskanje";
 import { danesIso, prenesiXlsx } from "@/lib/excel";
 import { Button } from "@/components/ui/Button";
@@ -27,21 +28,21 @@ type PoAi = {
   zadnji: string | null;
 };
 
-type Vrstica = { id: string; naziv: string; zahteva: number | null; slika: string | null; ai: Record<AiKoda, PoAi>; zadnji: string | null };
+type Vrstica = { id: string; naziv: string; zahteva: number | null; slika: string | null; ai: Record<AiKoda, PoAi>; uporablja: AiKoda[]; polizdelkov: number; druzine: Druzina[]; zadnji: string | null };
 
-type Kljuc = "naziv" | `${AiKoda}_poskusi` | `${AiKoda}_ocena` | `${AiKoda}_cas` | "zadnji";
+type Kljuc = "naziv" | `${AiKoda}/poskusi` | `${AiKoda}/ocena` | `${AiKoda}/cas` | "generiranje" | "zadnji";
 type Ocenjenost = "vsi" | "ocenjeni" | "neocenjeni";
 
 function izracunaj(m: TreningModel, ai: AiKoda): PoAi {
   const r: PoAi = { poskusov: 0, ocenjenih: 0, najboljsa: null, vsotaOcen: 0, cas: 0, modeliAi: [], zadnji: null };
   const modeliAi = new Set<string>();
-  for (const p of m.poskusi[ai]) {
+  for (const { p, ocena: o1 } of vsiPoskusi(m, ai)) {
     r.poskusov++;
     const meta = podatki(p.meta);
     r.cas += casGeneracije(meta?.zacetek, meta?.konec) ?? 0;
     if (meta?.ai_model) modeliAi.add(meta.ai_model);
     if (meta?.konec && (!r.zadnji || meta.konec > r.zadnji)) r.zadnji = meta.konec;
-    const o = povprecje(m.ocene[kljucOcene(ai, p.poskus)]);
+    const o = povprecje(o1);
     if (o !== null) {
       r.ocenjenih++;
       r.vsotaOcen += o;
@@ -60,22 +61,30 @@ const ocena = (v: number | null) => (v === null ? "" : v.toFixed(1).replace(".",
  */
 export function TreningPregled({
   modeli,
+  ai: vsiAi,
+  druzine,
   url,
   href,
 }: {
   modeli: TreningModel[];
+  ai: AiModel[];
+  /** Družine, potrjene za generiranje; null = seznama ni mogoče prebrati. */
+  druzine: Druzina[] | null;
   /** URL datoteke (sličica modela) - lokalni API ali podpisan URL Supabase. */
   url: (pot: string) => string;
-  /** Naslov primerjave modela - vrstica je povezava, da gumb nazaj vrne na pregled. */
+  /** Naslov treninga modela - vrstica je povezava, da gumb nazaj vrne na pregled. */
   href: (id: string) => string;
 }) {
   const [iskanje, setIskanje] = useState("");
   const [ocenjenost, setOcenjenost] = useState<Ocenjenost>("vsi");
 
+  // skupina stolpcev za vsak AI na voljo ali z vsaj enim modelom v treningu
+  const AI = useMemo(() => vsiAi.filter((a) => a.aktiven || modeli.some((m) => m.ai.includes(a.koda))), [vsiAi, modeli]);
+
   const vse = useMemo<Vrstica[]>(
     () =>
       modeli.map((m) => {
-        const ai = Object.fromEntries(AI_JI.map((a) => [a.koda, izracunaj(m, a.koda)])) as Record<AiKoda, PoAi>;
+        const ai = Object.fromEntries(AI.map((a) => [a.koda, izracunaj(m, a.koda)])) as Record<AiKoda, PoAi>;
         const info = podatki(m.info);
         return {
           id: m.id,
@@ -83,24 +92,29 @@ export function TreningPregled({
           zahteva: info?.zahteva_id ?? null,
           slika: m.slika,
           ai,
-          zadnji: AI_JI.map((a) => ai[a.koda].zadnji).filter((x): x is string => !!x).sort().pop() ?? null,
+          uporablja: m.ai,
+          polizdelkov: polizdelkiModela(m).length,
+          druzine: (druzine ?? []).filter((d) => d.model_koda === m.id),
+          zadnji: AI.map((a) => ai[a.koda].zadnji).filter((x): x is string => !!x).sort().pop() ?? null,
         };
       }),
-    [modeli],
+    [modeli, AI, druzine],
   );
 
   const sort = useRazvrscanje<Vrstica, Kljuc>({
     naziv: (r) => r.naziv,
-    astra_poskusi: (r) => r.ai.astra.poskusov,
-    astra_ocena: (r) => r.ai.astra.najboljsa,
-    astra_cas: (r) => r.ai.astra.cas || null,
-    fable_poskusi: (r) => r.ai.fable.poskusov,
-    fable_ocena: (r) => r.ai.fable.najboljsa,
-    fable_cas: (r) => r.ai.fable.cas || null,
+    ...(Object.fromEntries(
+      AI.flatMap((a) => [
+        [`${a.koda}/poskusi`, (r: Vrstica) => r.ai[a.koda].poskusov],
+        [`${a.koda}/ocena`, (r: Vrstica) => r.ai[a.koda].najboljsa],
+        [`${a.koda}/cas`, (r: Vrstica) => r.ai[a.koda].cas || null],
+      ]),
+    ) as Record<`${AiKoda}/poskusi`, (r: Vrstica) => number | null>),
+    generiranje: (r) => r.druzine.map((d) => d.naziv).join(", "),
     zadnji: (r) => r.zadnji,
   });
 
-  const ocenjen = (r: Vrstica) => AI_JI.some((a) => r.ai[a.koda].ocenjenih > 0);
+  const ocenjen = (r: Vrstica) => AI.some((a) => r.ai[a.koda].ocenjenih > 0);
   const filtrirane = vse.filter(
     (r) =>
       ujemaIskanje(`${r.naziv} ${r.id} ${r.zahteva ?? ""}`, iskanje) &&
@@ -110,7 +124,7 @@ export function TreningPregled({
   const imaFilter = !!iskanje || ocenjenost !== "vsi";
 
   const skupaj = Object.fromEntries(
-    AI_JI.map((a) => {
+    AI.map((a) => {
       const v = vrstice.map((r) => r.ai[a.koda]);
       const ocenjenih = v.reduce((s, x) => s + x.ocenjenih, 0);
       return [
@@ -126,7 +140,7 @@ export function TreningPregled({
   ) as Record<AiKoda, { poskusov: number; povprecje: number | null; cas: number; modeliAi: string[] }>;
 
   function izvoziExcel() {
-    const naziv = (koda: AiKoda) => AI_JI.find((a) => a.koda === koda)!.naziv;
+    const naziv = (koda: AiKoda) => AI.find((a) => a.koda === koda)!.naziv;
     return prenesiXlsx(
       [
         {
@@ -136,12 +150,13 @@ export function TreningPregled({
             Mapa: r.id,
             Zahteva: r.zahteva,
             ...Object.fromEntries(
-              AI_JI.flatMap((a) => [
+              AI.flatMap((a) => [
                 [`${naziv(a.koda)} - poskusi`, r.ai[a.koda].poskusov],
                 [`${naziv(a.koda)} - najboljša ocena`, r.ai[a.koda].najboljsa === null ? null : Math.round(r.ai[a.koda].najboljsa! * 10) / 10],
                 [`${naziv(a.koda)} - čas (min)`, Math.round(r.ai[a.koda].cas / 60)],
               ]),
             ),
+            Generiranje: r.druzine.map((d) => `${d.naziv}${d.objavljena ? "" : " (zaklenjeno)"}`).join(", "),
             "Zadnji poskus": r.zadnji ? datumCas(r.zadnji) : "",
           })),
         },
@@ -186,15 +201,15 @@ export function TreningPregled({
       </FilterVrstica>
 
       <TabelaOkvir>
-        <table className="w-full min-w-[56rem] text-sm">
+        <table className="w-full text-sm" style={{ minWidth: `${32 + AI.length * 14}rem` }}>
           <thead className="fp-thead">
             <tr>
               <th className="px-2 pt-2" />
-              {AI_JI.map((a) => (
+              {AI.map((a) => (
                 <th key={a.koda} colSpan={3} className="border-l border-ink-600 px-2 pt-2 text-center" title={`${a.naziv} (${a.orodje})`}>
                   <span className="inline-flex items-center gap-2">
                     <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white p-1">
-                      <AiLogo ai={a.koda} className="h-5 w-5" />
+                      <AiLogo ai={a} className="h-5 w-5" />
                     </span>
                     <span className="text-left leading-tight">
                       <span className="block text-fines-200">{a.naziv}</span>
@@ -203,30 +218,33 @@ export function TreningPregled({
                   </span>
                 </th>
               ))}
-              <th className="border-l border-ink-600 px-2 pt-2" />
+              <th colSpan={2} className="border-l border-ink-600 px-2 pt-2" />
             </tr>
             <tr>
               <SortTh sort={sort} kljuc="naziv" hint="Razvrsti po nazivu modela">
                 Model
               </SortTh>
-              {AI_JI.map((a) => [
+              {AI.map((a) => [
                 <SortTh
                   key={`${a.koda}-p`}
                   sort={sort}
-                  kljuc={`${a.koda}_poskusi`}
+                  kljuc={`${a.koda}/poskusi`}
                   desno
                   className="border-l border-ink-600"
                   hint={`Razvrsti po številu poskusov ${a.naziv}`}
                 >
                   Poskusi
                 </SortTh>,
-                <SortTh key={`${a.koda}-o`} sort={sort} kljuc={`${a.koda}_ocena`} desno hint={`Razvrsti po najboljši oceni ${a.naziv}`}>
+                <SortTh key={`${a.koda}-o`} sort={sort} kljuc={`${a.koda}/ocena`} desno hint={`Razvrsti po najboljši oceni ${a.naziv}`}>
                   Ocena
                 </SortTh>,
-                <SortTh key={`${a.koda}-c`} sort={sort} kljuc={`${a.koda}_cas`} desno hint={`Razvrsti po času generiranja ${a.naziv}`}>
+                <SortTh key={`${a.koda}-c`} sort={sort} kljuc={`${a.koda}/cas`} desno hint={`Razvrsti po času generiranja ${a.naziv}`}>
                   Čas
                 </SortTh>,
               ])}
+              <SortTh sort={sort} kljuc="generiranje" className="border-l border-ink-600" hint="Razvrsti po družini, potrjeni za generiranje">
+                Generiranje
+              </SortTh>
               <SortTh sort={sort} kljuc="zadnji" className="border-l border-ink-600" hint="Razvrsti po datumu zadnjega poskusa">
                 Zadnji poskus
               </SortTh>
@@ -234,14 +252,15 @@ export function TreningPregled({
           </thead>
           <tbody>
             {vrstice.map((r) => {
-              const najb = AI_JI.map((a) => r.ai[a.koda].najboljsa);
-              const max = najb.every((v) => v !== null) && new Set(najb).size > 1 ? Math.max(...(najb as number[])) : null;
+              const najb = AI.map((a) => r.ai[a.koda].najboljsa);
+              const znane = najb.filter((v): v is number => v !== null);
+              const max = new Set(znane).size > 1 ? Math.max(...znane) : null;
               return (
                 <tr key={r.id} className="border-b border-ink-100 hover:bg-ink-50">
                   <td className="px-2 py-1.5">
                     <Link
                       href={href(r.id)}
-                      title={`Odpri primerjavo za ${r.naziv}`}
+                      title={`Odpri trening modela ${r.naziv}`}
                       className="group flex items-center gap-3 text-left"
                     >
                       <SlikaModela src={r.slika ? url(r.slika) || null : null} naziv={r.naziv} />
@@ -250,12 +269,20 @@ export function TreningPregled({
                         <span className="block font-mono text-xs text-ink-400">
                           {r.id}
                           {r.zahteva ? ` · zahteva #${r.zahteva}` : ""}
+                          {r.polizdelkov ? ` · polizdelkov: ${r.polizdelkov}` : ""}
                         </span>
                       </span>
                     </Link>
                   </td>
-                  {AI_JI.map((a, i) => {
+                  {AI.map((a, i) => {
                     const x = r.ai[a.koda];
+                    if (!r.uporablja.includes(a.koda)) {
+                      return (
+                        <td key={a.koda} colSpan={3} className="border-l border-ink-200 bg-ink-50 px-2 py-1.5 text-center text-xs text-ink-400" title={`Model se ne trenira z ${a.naziv}`}>
+                          ni izbran
+                        </td>
+                      );
+                    }
                     const boljsa = max !== null && najb[i] === max;
                     return [
                       <td key={`${a.koda}-p`} className="border-l border-ink-200 px-2 py-1.5 text-right tabular-nums" title={x.modeliAi.join(", ")}>
@@ -273,13 +300,29 @@ export function TreningPregled({
                       </td>,
                     ];
                   })}
+                  <td className="border-l border-ink-200 px-2 py-1.5">
+                    {r.druzine.length ? (
+                      r.druzine.map((d) => (
+                        <span
+                          key={d.id}
+                          className={`mr-1 inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${d.objavljena ? "bg-ok-50 text-ok-600" : "bg-ink-100 text-ink-600"}`}
+                          title={d.objavljena ? `Potrjeno za generiranje ${datumCas(d.objavljeno_at ?? undefined)}` : "Družina je zaklenjena"}
+                        >
+                          {d.naziv}
+                          {d.objavljena ? "" : " (zaklenjeno)"}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-ink-400">ni potrjeno</span>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap border-l border-ink-200 px-2 py-1.5 text-ink-600">{r.zadnji ? datumCas(r.zadnji) : ""}</td>
                 </tr>
               );
             })}
             {vrstice.length === 0 && (
               <tr>
-                <td colSpan={2 + AI_JI.length * 3} className="px-2 py-8 text-center text-sm text-ink-400">
+                <td colSpan={3 + AI.length * 3} className="px-2 py-8 text-center text-sm text-ink-400">
                   {vse.length ? "Ni treningov za izbrane filtre." : "Še ni treningov."}
                 </td>
               </tr>
@@ -289,7 +332,7 @@ export function TreningPregled({
             <tfoot>
               <tr className="bg-ink-800 font-bold text-white">
                 <td className="px-2 py-2">Skupaj ({vrstice.length})</td>
-                {AI_JI.map((a) => {
+                {AI.map((a) => {
                   const s = skupaj[a.koda];
                   return [
                     <td key={`${a.koda}-p`} className="border-l border-ink-600 px-2 py-2 text-right tabular-nums" title={s.modeliAi.join(", ")}>
@@ -303,8 +346,9 @@ export function TreningPregled({
                     </td>,
                   ];
                 })}
-                <td className="whitespace-nowrap border-l border-ink-600 px-2 py-2 font-normal" title="Skupni čas generiranja obeh AI-jev">
-                  {trajanje(AI_JI.reduce((v, a) => v + skupaj[a.koda].cas, 0))}
+                <td className="border-l border-ink-600 px-2 py-2" />
+                <td className="whitespace-nowrap border-l border-ink-600 px-2 py-2 font-normal" title="Skupni čas generiranja vseh AI-jev">
+                  {trajanje(AI.reduce((v, a) => v + skupaj[a.koda].cas, 0))}
                 </td>
               </tr>
             </tfoot>
@@ -315,7 +359,7 @@ export function TreningPregled({
       <p className="text-xs text-ink-500">
         Ocena je najboljše povprečje 6 kriterijev (1-5) med poskusi, v vrstici Skupaj povprečje vseh ocenjenih poskusov; boljša ocena
         je zelena. Čas je vsota časov generiranja (meta.json). Modeli AI:{" "}
-        {AI_JI.map((a) => `${a.naziv} - ${skupaj[a.koda].modeliAi.join(", ") || "-"}`).join("; ")}.
+        {AI.map((a) => `${a.naziv} - ${skupaj[a.koda].modeliAi.join(", ") || "-"}`).join("; ")}.
       </p>
     </div>
   );

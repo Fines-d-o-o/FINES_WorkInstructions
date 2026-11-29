@@ -1,11 +1,16 @@
 # Naloga za AI: 3D video navodilo za montažo iz STEP modela
 
-To nalogo hkrati dobita dva AI-ja (GPT-6.2 Astra v Codexu in Claude Fable 5.2 v Claude Code), vsak v svojem chatu. Rezultata se primerjata drug ob drugem v aplikaciji (Admin → AI trening), zato **mora vsak poskus upoštevati spodnji format izhoda**.
+To nalogo dobi en ali več AI-jev (seznam je v `trening/ai.json`), vsak v svojem chatu. Rezultati se ocenijo v aplikaciji (Priprava navodil → AI trening), zato **mora vsak poskus upoštevati spodnji format izhoda**.
 
-Zagonski prompt ti pove tri stvari:
-- **AI**: `astra` ali `fable` (to si ti),
+Zagonski prompt ti pove:
+- **AI**: koda, npr. `fable` (to si ti),
 - **Model**: mapa `trening/modeli/<model>/`,
+- **Del**: celoten izdelek ali polizdelek (koda iz `polizdelki.json`),
 - **Poskus**: številka, npr. `01`.
+
+Mapa poskusa je pri celotnem izdelku `trening/modeli/<model>/<ai>/<poskus>/`, pri polizdelku `trening/modeli/<model>/polizdelki/<del>/<ai>/<poskus>/`. Kjer spodaj piše mapa poskusa, velja ustrezna od obeh.
+
+**Polizdelki:** če model ima `polizdelki.json`, ima izdelek en video za vsak polizdelek z `visible: true` in enega za končno sestavo. Pri polizdelku sestaviš samo njegove elemente (`elementi`: `pot`, `proiz`, `oznaka`, `naziv`). Pri celotnem izdelku pridejo polizdelki že sestavljeni. Pri modelu iz zahteve je definicija prevzeta iz družine: šifre so lahko drugačne, zato sklop poišči po nazivu, klasifikatu in mestu v kosovnici. Česar ne najdeš enolično, označi `ni znano / zahteva potrditev`. Če `model.json` vsebuje `videi`, so naročeni samo ti.
 
 Pred začetkom preberi:
 1. `trening/ZNANJE.md` - potrjena spoznanja in pravila iz prejšnjih poskusov (obeh AI-jev). Ta pravila veljajo in imajo prednost pred predlogi v tej nalogi.
@@ -29,8 +34,8 @@ Cilj ni en lep video, ampak **postopek, ki zanesljivo deluje na pravih CAD podat
 
 ## 1. Pravila igrišča (obvezno)
 
-1. **Pišeš samo v svojo mapo poskusa:** `trening/modeli/<model>/<ai>/<poskus>/`.
-   - Ne spreminjaj `vhod/`, `model.json`, `ocene.json`, `trening/ZNANJE.md` (predloge daj v svoj `spoznanja.md`), mape drugega AI-ja ali kode aplikacije (`src/`, `supabase/`, `package.json` ...).
+1. **Pišeš samo v svojo mapo poskusa:** mapo iz zagonskega prompta (glej zgoraj).
+   - Ne spreminjaj `vhod/`, `model.json`, `polizdelki.json`, `ocene.json`, `trening/ZNANJE.md` (predloge daj v svoj `spoznanja.md`), mape drugega AI-ja ali kode aplikacije (`src/`, `supabase/`, `package.json` ...).
    - Orodja in virtualna okolja (Python venv, prenesen Blender ...) daj v `trening/okolje/<ai>/`. Ta mapa ni v gitu in jo lahko uporabiš v vseh svojih poskusih.
 2. **Ne beri map drugega AI-ja.** Primerjava mora biti neodvisna. Svoje prejšnje poskuse (npr. `01`, ko delaš `02`) in ocene v `ocene.json` lahko bereš.
 3. **Zaupnost:** STEP model in izpeljani podatki so interni konstrukcijski podatki. Ničesar ne pošiljaj zunanjim storitvam (spletni pretvorniki, API-ji, upload). Vse obdelaj lokalno. Prenos odprtokodnih orodij in paketov (pip, Blender, FreeCAD) je dovoljen.
@@ -169,7 +174,7 @@ Kategorije: `CAD uvoz`, `Mreža`, `Identifikacija delov`, `Montaža`, `Animacija
 
 Ko dobiš nov poskus (`02`, `03` ...):
 
-1. Preberi svoje prejšnje poskuse tega modela in oceno v `ocene.json` (ključ `<ai>/<poskus>`, ocene 1-5 in komentar).
+1. Preberi svoje prejšnje poskuse tega modela in oceno v `ocene.json` (ključ `<ai>/<poskus>`, pri polizdelku `<del>/<ai>/<poskus>`, ocene 1-5 in komentar).
 2. Ponovno preberi `trening/ZNANJE.md`, ker je morda dopolnjen.
 3. Za vsako slabo oceno ali pripombo ugotovi vzrok in poišči boljšo rešitev (glej razdelek 0). Če je pripomba nejasna, napiši, kako si jo razumel.
 4. Diagnozo zapiši na začetek `porocilo.md`.

@@ -1,11 +1,15 @@
 # AI trening (training ground)
 
-Igrišče za primerjavo dveh AI-jev pri izdelavi 3D video navodil za montažo iz STEP modela:
+Igrišče za trening AI-jev pri izdelavi 3D video navodil za montažo iz STEP modela. AI-ji so nastavljeni v `ai.json` (aplikacija: **Nastavitve**), za vsak model izbereš, kateri delajo.
 
-- **GPT-6.2 Astra** - chat v Codexu (VS Code),
-- **Claude Fable 5.2** - chat v Claude Code (VS Code).
+Vsak AI dobi isto nalogo ([NALOGA_ZA_AI.md](NALOGA_ZA_AI.md)) in piše v svojo mapo. Rezultate oceniš v aplikaciji: **Priprava navodil → AI orodja → AI trening** (`/admin/trening`). Zavihek *Pregled* pokaže vse treninge, zavihek *Trening* posamezen model.
 
-Oba dobita isti model in isto nalogo ([NALOGA_ZA_AI.md](NALOGA_ZA_AI.md)), vsak piše v svojo mapo. Rezultate primerjaš in oceniš v aplikaciji: **Admin → AI orodja → AI trening** (`/admin/trening`). Zavihek *Pregled* pokaže vse treninge (poskusi, ocene, čas), zavihek *Primerjava* posamezen model.
+## Celoten proces
+
+1. **Trening:** vodja razvoja trenira model in ocenjuje poskuse.
+2. **Definicija polizdelkov:** naloži STEP in kosovnico, potrdi ujemanje in izbere elemente polizdelkov. Nastane `polizdelki.json`, povzetek gre v označen blok v `ZNANJE.md`.
+3. **Potrdi za generiranje:** model se objavi, družina (prost seznam, tabela `wi_ai_druzine`) se odklene.
+4. **AI generiranje videov:** razvojnik izbere družino in odda zahtevo za vse ali izbrane videe. Če ustrezne družine ni, odda zahtevo izven družine, vodja jo kasneje doda družini ali ustvari novo.
 
 API ključi niso potrebni: AI-ja delata v VS Code, aplikacija samo bere mapo z diska.
 
@@ -26,15 +30,15 @@ Pregled treningov pokaže sličico sestava iz STEP (`modeli/<id>/slika.png`, 640
 trening/okolje/fable/venv312/Scripts/python.exe trening/orodja/slika_modela.py <id> [--gor z|y]
 ```
 
-Aplikacija jo zažene sama ob *Nov model* in ob prenosu zahteve v trening, ročno pa z gumbom *Sličica iz STEP* v zavihku Primerjava. Privzeto je os Z navzgor (STEP sestav); če model leži, uporabi `--gor y`.
+Aplikacija jo zažene sama ob *Nov model* in ob prenosu zahteve v trening, ročno pa z gumbom *Sličica iz STEP* v zavihku Trening. Privzeto je os Z navzgor (STEP sestav); če model leži, uporabi `--gor y`.
 
 ## Produkcija (objava)
 
-Na Vercelu mape `trening/` ni. Gumb **Objavi na produkcijo** (samo lokalno) prenese modele, poskuse (meta, deli, koraki, poročila, spoznanja), ocene in ZNANJE.md v tabele `wi_ai_*`, video, predogled in sličico modela pa v zaseben bucket `wi_trening` (največ 50 MB na datoteko). Produkcija jih pokaže samo za branje, prijavljenim adminom. Že naloženih datotek z isto velikostjo ponovna objava ne nalaga znova.
+Na Vercelu mape `trening/` ni. Gumb **Objavi na produkcijo** (samo lokalno) prenese modele, poskuse (meta, deli, koraki, poročila, spoznanja), ocene in ZNANJE.md v tabele `wi_ai_*`, video, predogled in sličico modela pa v zaseben bucket `wi_trening` (največ 50 MB na datoteko). Produkcija jih pokaže samo za branje, uporabnikom s stranjo AI trening ali AI generiranje videov. Že naloženih datotek z isto velikostjo ponovna objava ne nalaga znova.
 
-## Zahteve razvojnikov (AI video creation)
+## Zahteve razvojnikov (AI generiranje videov)
 
-Razvojnik na strani **AI orodja → AI video creation** naloži STEP, kosovnico, slike in pojasnila (bucket `wi_ai_vhod`). Značka v meniju pokaže čakajoče zahteve. Lokalno gumb **V trening** ustvari model `modeli/z<id>-<naziv>/` (datoteke v `vhod/step`, `vhod/kosovnica`, `vhod/slike`, pojasnila v `model.json`), nato naprej po zgornjem postopku.
+Razvojnik na strani **AI orodja → AI generiranje videov** naloži STEP, kosovnico, slike in pojasnila (bucket `wi_ai_vhod`). Značka v meniju pokaže čakajoče zahteve. Lokalno gumb **V trening** ustvari model `modeli/z<id>-<naziv>/` (datoteke v `vhod/step`, `vhod/kosovnica`, `vhod/slike`, pojasnila v `model.json`), nato naprej po zgornjem postopku.
 
 ## Struktura
 
@@ -47,8 +51,9 @@ trening/
     model.json             naziv, opis
     vhod/                  STEP (kasneje BOM) - ni v gitu
     ocene.json             tvoje ocene (piše aplikacija)
-    astra/01/, 02/ ...     poskusi Astre
-    fable/01/, 02/ ...     poskusi Fable
+    polizdelki.json        definicija polizdelkov (piše aplikacija)
+    <ai>/01/, 02/ ...      poskusi celotnega izdelka
+    polizdelki/<del>/<ai>/01/ ...  poskusi polizdelka
 ```
 
 ## Git
@@ -57,4 +62,4 @@ V git **ne gredo** (`.gitignore`): `vhod/`, `okolje/`, STEP, video, GLB/OBJ in B
 
 ## Varnost
 
-Stran deluje samo na lokalnem strežniku (na Vercelu je izklopljena) in samo za admine (`wi_admini`). Lokalni strežnik teče na `0.0.0.0`, zato API preveri prijavo za vsako datoteko. Vhodnih STEP datotek API ne vrača.
+Stran deluje samo na lokalnem strežniku (na Vercelu je izklopljena) in samo za uporabnike s stranjo AI trening (Podatki → Dostop uporabnikov). Lokalni strežnik teče na `0.0.0.0`, zato API preveri prijavo za vsako datoteko. Vhodnih STEP datotek API ne vrača.

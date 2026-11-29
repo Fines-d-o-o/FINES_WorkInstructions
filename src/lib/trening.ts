@@ -1,15 +1,75 @@
 // AI trening (training ground) - skupni tipi za brskalnik in strežnik.
 // Podatki so v mapi `trening/` v repozitoriju; bere jih samo lokalni strežnik (glej trening/README.md).
 
-/** AI, ki ju primerjamo. Ime mape poskusa = koda. */
-export const AI_JI = [
-  { koda: "astra", naziv: "GPT-6.2 Astra", orodje: "Codex v VS Code" },
-  { koda: "fable", naziv: "Claude Fable 5.2", orodje: "Claude Code v VS Code" },
-] as const;
+/** AI, s katerim se trenira (trening/ai.json, ureja se v Nastavitvah). Koda = ime mape poskusa, se ne spreminja. */
+export type AiModel = {
+  koda: string;
+  naziv: string;
+  orodje: string;
+  /** Ime modela, npr. claude-fable-5-2. */
+  model: string;
+  /** Pot v public/ ali slika kot data URL. */
+  logo: string;
+  /** Na voljo za nove treninge. */
+  aktiven: boolean;
+  /** Predizbran v oknu Nov model. */
+  privzet: boolean;
+};
 
-export type AiKoda = (typeof AI_JI)[number]["koda"];
+export type AiKoda = string;
 
-export const jeAiKoda = (v: unknown): v is AiKoda => AI_JI.some((a) => a.koda === v);
+/** Privzeti seznam, če ai.json oziroma objavljene nastavitve še ni. */
+export const PRIVZETI_AI: AiModel[] = [
+  { koda: "astra", naziv: "GPT-6.2 Astra", orodje: "Codex v VS Code", model: "gpt-6.2-astra", logo: "/ai/chatgpt.svg", aktiven: true, privzet: false },
+  { koda: "fable", naziv: "Claude Fable 5.2", orodje: "Claude Code v VS Code", model: "claude-fable-5-2", logo: "/ai/claude.svg", aktiven: true, privzet: true },
+];
+
+/** Koda celotnega izdelka - poleg polizdelkov vedno obstaja. */
+export const CELOTA = "celota";
+
+/** Element polizdelka: vrstica kosovnice (pot) ali del, ki je samo v STEP. */
+export type PolizdelekElement = {
+  vir: "kosovnica" | "step";
+  pot: string;
+  sifra: string;
+  proiz: string;
+  oznaka: string;
+  naziv: string;
+  klasifikat: string;
+  kolicina: number;
+};
+
+export type Polizdelek = {
+  koda: string;
+  naziv: string;
+  opis: string;
+  elementi: PolizdelekElement[];
+  /** false = odstranjen (datoteke poskusov ostanejo). */
+  visible: boolean;
+};
+
+/** polizdelki.json modela. */
+export type Polizdelki = {
+  polizdelki: Polizdelek[];
+  /** Kdaj in za kateri datoteki je človek potrdil ujemanje STEP in kosovnice. */
+  potrjeno: { datum: string; step: string; kosovnica: string } | null;
+};
+
+/** Vrhnji elementi izbora (brez tistih, katerih nadrejeni je tudi izbran). */
+export function vrhnji(elementi: PolizdelekElement[]): PolizdelekElement[] {
+  const poti = new Set(elementi.filter((e) => e.vir === "kosovnica").map((e) => e.pot));
+  return elementi.filter((e) => e.vir === "step" || !poti.has(e.pot.slice(0, Math.max(0, e.pot.lastIndexOf("/")))));
+}
+
+/** "Omara FBM-40S" -> "omara-fbm-40s" */
+export const vKodo = (s: string, max = 64) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, max);
 
 /** Kriteriji ocenjevanja (1-5) - izhajajo iz merila uspeha v NALOGA_ZA_AI.md. */
 export const KRITERIJI = [
@@ -29,8 +89,11 @@ export type Ocena = {
   datum: string;
 };
 
-/** Ključ ocene v ocene.json: "astra/01". */
-export const kljucOcene = (ai: AiKoda, poskus: string) => `${ai}/${poskus}`;
+/** Ključ ocene v ocene.json: "astra/01", pri polizdelku "vrata/astra/01". */
+export const kljucOcene = (ai: AiKoda, poskus: string, del = CELOTA) => (del === CELOTA ? `${ai}/${poskus}` : `${del}/${ai}/${poskus}`);
+
+/** Mapa poskusov enega AI-ja (relativno na mapo modela). */
+export const mapaAi = (ai: AiKoda, del = CELOTA) => (del === CELOTA ? ai : `polizdelki/${del}/${ai}`);
 
 export type Datoteka = { pot: string; ime: string; velikost: number; cas: string };
 
@@ -88,9 +151,14 @@ export type ModelInfo = {
   opis?: string;
   opombe?: string;
   ustvarjen?: string;
-  /** Model je nastal iz zahteve AI video creation. */
+  /** Model je nastal iz zahteve AI generiranja videov. */
   zahteva_id?: number;
   oddal?: string;
+  /** AI-ji, izbrani za ta model. */
+  ai?: string[];
+  /** Zahteva: družina in videi, ki jih je razvojnik naročil (brez polja = vsi). */
+  druzina?: string;
+  videi?: string[];
 };
 
 export type TreningModel = {
@@ -99,7 +167,11 @@ export type TreningModel = {
   vhod: Datoteka[];
   /** Sličica modela iz STEP (modeli/<id>/slika.png, trening/orodja/slika_modela.py); null, če je še ni. */
   slika: string | null;
-  poskusi: Record<AiKoda, Poskus[]>;
+  /** Poskusi po delu ('celota' ali koda polizdelka) in AI-ju. */
+  poskusi: Record<string, Record<AiKoda, Poskus[]>>;
+  /** AI-ji modela: izbrani v model.json in vsi, ki že imajo poskus. */
+  ai: AiKoda[];
+  polizdelki: Json<Polizdelki>;
   ocene: Record<string, Ocena>;
 };
 
@@ -110,6 +182,7 @@ export type TreningIndeks =
       vir: "lokalno" | "objava";
       koren?: string;
       modeli: TreningModel[];
+      ai: AiModel[];
       znanje: string | null;
     }
   | { omogoceno: false; razlog: string; produkcija?: boolean };
@@ -126,18 +199,75 @@ export function povprecje(o: Ocena | undefined): number | null {
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }
 
-/** Zagonski prompt, ki ga prilepiš v chat AI-ja (enak za oba, razlikuje se samo koda). */
-export function zagonskiPrompt(ai: AiKoda, modelId: string, poskus: string): string {
+export const poskusiZa = (m: TreningModel, ai: AiKoda, del = CELOTA): Poskus[] => m.poskusi[del]?.[ai] ?? [];
+
+/** Vidni polizdelki modela. */
+export const polizdelkiModela = (m: TreningModel): Polizdelek[] =>
+  m.polizdelki && "podatki" in m.polizdelki ? m.polizdelki.podatki.polizdelki.filter((p) => p.visible) : [];
+
+/** Videi modela: celoten izdelek in polizdelki; pri zahtevi samo naročeni. */
+export function videiModela(m: TreningModel): { koda: string; naziv: string; polizdelek: Polizdelek | null }[] {
+  const vsi = [
+    { koda: CELOTA, naziv: "Celoten izdelek", polizdelek: null },
+    ...polizdelkiModela(m).map((p) => ({ koda: p.koda, naziv: p.naziv, polizdelek: p })),
+  ];
+  const naroceni = m.info && "podatki" in m.info ? m.info.podatki.videi : undefined;
+  const izbrani = naroceni?.length ? vsi.filter((v) => naroceni.includes(v.koda)) : vsi;
+  return izbrani.length ? izbrani : vsi;
+}
+
+/** Najnižja ocena poskusa, s katero se video lahko potrdi za generiranje brez odklepanja. */
+export const MIN_OCENA = 4.5;
+
+/** Neocenjen poskus ali video brez poskusa se šteje kot prenizka ocena. */
+export const prenizka = (ocena: number | null) => ocena === null || ocena < MIN_OCENA;
+
+/** Dve decimalki, da 4,48 ni prikazano kot 4,5. */
+export const opisOcene = (naziv: string, ocena: number | null) =>
+  ocena === null ? `${naziv}: ni ocenjenega poskusa` : `${naziv}: ocena ${ocena.toFixed(2).replace(".", ",")}`;
+
+/** Najboljša ocena vsakega videa modela (samo poskusi z videom). */
+export const oceneVideov = (m: TreningModel) =>
+  videiModela(m).map((v) => {
+    const o = m.ai
+      .flatMap((k) => poskusiZa(m, k, v.koda))
+      .filter((p) => p.video)
+      .map((p) => povprecje(m.ocene[kljucOcene(p.ai, p.poskus, v.koda)]))
+      .filter((x): x is number => x !== null);
+    return { naziv: v.naziv, ocena: o.length ? Math.max(...o) : null };
+  });
+
+/** Vsi poskusi modela (celota in polizdelki) enega AI-ja, s ključem ocene. */
+export const vsiPoskusi = (m: TreningModel, ai: AiKoda) =>
+  Object.entries(m.poskusi).flatMap(([del, po]) => (po[ai] ?? []).map((p) => ({ p, del, ocena: m.ocene[kljucOcene(ai, p.poskus, del)] as Ocena | undefined })));
+
+/** Zagonski prompt, ki ga prilepiš v chat AI-ja (enak za vse, razlikuje se samo koda). */
+export function zagonskiPrompt(ai: AiKoda, model: TreningModel, poskus: string, del = CELOTA): string {
+  const mapa = `trening/modeli/${model.id}`;
+  const izhod = `${mapa}/${mapaAi(ai, del)}/${poskus}/`;
+  const polizdelki = polizdelkiModela(model);
+  const p = polizdelki.find((x) => x.koda === del);
   const vrstice = [
     `Preberi trening/NALOGA_ZA_AI.md in trening/ZNANJE.md ter izvedi nalogo.`,
     `Ti si AI: ${ai}`,
-    `Model: trening/modeli/${modelId}`,
+    `Model: ${mapa}`,
+    `Del: ${p ? `polizdelek ${p.koda} (${p.naziv})` : "celoten izdelek"}`,
     `Poskus: ${poskus}`,
-    `Vse izhode zapiši samo v trening/modeli/${modelId}/${ai}/${poskus}/.`,
+    `Vse izhode zapiši samo v ${izhod}`,
   ];
+  if (p) {
+    vrstice.push(
+      `Naredi video samo za ta polizdelek. Njegovi elementi so v ${mapa}/polizdelki.json (koda "${p.koda}"), STEP in kosovnica celega izdelka pa v ${mapa}/vhod/. Drugih delov ne sestavljaj.`,
+    );
+    if (p.opis) vrstice.push(`Opis polizdelka: ${p.opis}`);
+  } else if (polizdelki.length) {
+    vrstice.push(
+      `Naredi video končne sestave. Polizdelki (${polizdelki.map((x) => x.naziv).join(", ")}) imajo svoje videe: v tem videu pridejo že sestavljeni kot en kos. Njihovi elementi so v ${mapa}/polizdelki.json.`,
+    );
+  }
   if (poskus !== "01") {
     vrstice.push(
-      "Najprej preberi svoje prejšnje poskuse in mojo oceno v ocene.json. Za vsako pripombo ugotovi vzrok in poišči boljšo rešitev (orodje, postopek, kontrola), ne samo drugačno generiranje. Diagnozo zapiši na začetek porocilo.md.",
+      `Najprej preberi svoje prejšnje poskuse tega dela in mojo oceno v ocene.json (ključ ${kljucOcene(ai, "<poskus>", del)}). Za vsako pripombo ugotovi vzrok in poišči boljšo rešitev (orodje, postopek, kontrola), ne samo drugačno generiranje. Diagnozo zapiši na začetek porocilo.md.`,
     );
   }
   return vrstice.join("\n");

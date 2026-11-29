@@ -8,7 +8,6 @@ const key =
 export const supabaseConfigured = Boolean(url && key);
 
 let client: SupabaseClient | null = null;
-let adminClient: SupabaseClient | null = null;
 
 /** Prijava v aplikacijo (isti uporabniki kot FINES_Production, npr. fines@fines.si). */
 export function getSupabase(): SupabaseClient {
@@ -21,32 +20,8 @@ export function getSupabase(): SupabaseClient {
   return client;
 }
 
-/**
- * Ločena seja za admin dostop (npr. admin@fines.si). Shranjena je samo v tem zavihku
- * (sessionStorage), osnovna prijava ostane. Po odjavi admina aplikacija dela naprej z osnovno prijavo.
- */
-export function getAdminSupabase(): SupabaseClient {
-  getSupabase();
-  adminClient ??= createClient(url!, key!, {
-    auth: {
-      storageKey: "wi-admin-auth",
-      storage: typeof window === "undefined" ? undefined : window.sessionStorage,
-    },
-  });
-  return adminClient;
-}
-
-let adminAktiven = false;
-
-/** Nastavi AdminProvider, ko se admin prijavi / odjavi. */
-export function nastaviAdmina(aktiven: boolean) {
-  adminAktiven = aktiven;
-}
-
-/** Odjemalec za delo s podatki: med admin dostopom admin seja (sme pisati), sicer osnovna. */
-export function db(): SupabaseClient {
-  return adminAktiven ? getAdminSupabase() : getSupabase();
-}
+/** Odjemalec za delo s podatki (prijavljeni uporabnik; pravice preverja RLS). */
+export const db = getSupabase;
 
 export const SLIKE_BUCKET = "wi_slike";
 
@@ -74,10 +49,10 @@ export function kosi<T>(arr: T[], velikost = 500): T[][] {
 export function napaka(e: { message: string; code?: string } | null): void {
   if (!e) return;
   if (e.code === "42501" || /row-level security/i.test(e.message)) {
-    throw new Error("Ni dovoljenja - potreben je admin dostop.");
+    throw new Error("Ni dovoljenja - za to dejanje nimaš dostopa do strani (Podatki → Dostop uporabnikov).");
   }
   if (e.code === "42P01" || /does not exist|schema cache/i.test(e.message)) {
-    throw new Error("Tabela v bazi ne obstaja - zaženi manjkajoče migracije iz supabase/migrations/ (npr. 004_ai_orodja.sql).");
+    throw new Error("Tabela ali stolpec v bazi ne obstaja - zaženi manjkajoče migracije iz supabase/migrations/ (npr. 007_dostop_uporabnikov.sql).");
   }
   throw new Error(e.message);
 }

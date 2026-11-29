@@ -3,15 +3,15 @@
 import { useRef, useState } from "react";
 import { Boxes, ClipboardCopy, FileText, Files, Lightbulb, ListOrdered, Maximize2, Star, VideoOff } from "lucide-react";
 import {
-  AI_JI,
   KRITERIJI,
   povprecje,
   zagonskiPrompt,
-  type AiKoda,
+  type AiModel,
   type Del,
   type Korak,
   type Ocena,
   type Poskus,
+  type TreningModel,
 } from "@/lib/trening";
 import { Button } from "@/components/ui/Button";
 import { SortTh, useRazvrscanje } from "@/components/ui/Tabela";
@@ -20,16 +20,19 @@ import { ErrorText, WarningText } from "@/components/ui/Notice";
 import { useToast } from "@/components/ui/Toast";
 import { Zavihki } from "@/components/ui/Zavihki";
 import { AiLogo } from "./AiLogo";
+import { Porocilo, Spoznanja } from "./Porocilo";
 import { OcenaObrazec } from "./OcenaObrazec";
 import { OcenaVideoOkno } from "./OcenaVideoOkno";
-import { BARVA_AI, STATUS, casGeneracije, datumCas, napakaJson, podatki, trajanje, velikost } from "./oblika";
+import { STATUS, casGeneracije, datumCas, napakaJson, podatki, trajanje, velikost } from "./oblika";
 
 type Pogled = "povzetek" | "spoznanja" | "koraki" | "deli" | "datoteke" | "ocena";
 
 /** Ena stran primerjave: izbran poskus enega AI-ja (video, podatki, ocena). */
 export function PoskusPanel({
   ai,
-  modelId,
+  trak,
+  model,
+  del,
   poskusi,
   izbran,
   onIzberi,
@@ -41,8 +44,12 @@ export function PoskusPanel({
   videoRef,
   onDolzina,
 }: {
-  ai: AiKoda;
-  modelId: string;
+  ai: AiModel;
+  /** Barva zgornjega roba (trakAi). */
+  trak: string;
+  model: TreningModel;
+  /** 'celota' ali koda polizdelka. */
+  del: string;
   poskusi: Poskus[];
   izbran: Poskus | null;
   onIzberi: (poskus: string) => void;
@@ -66,11 +73,10 @@ export function PoskusPanel({
     v?.pause();
     setOkno(v?.currentTime ?? 0);
   }
-  const info = AI_JI.find((a) => a.koda === ai)!;
-  const barva = BARVA_AI[ai];
+  const info = ai;
 
   async function kopirajPrompt() {
-    await navigator.clipboard.writeText(zagonskiPrompt(ai, modelId, naslednji));
+    await navigator.clipboard.writeText(zagonskiPrompt(ai.koda, model, naslednji, del));
     notify("success", `Prompt za ${info.naziv}, poskus ${naslednji} je kopiran.`);
   }
 
@@ -80,7 +86,7 @@ export function PoskusPanel({
   const status = meta?.status ? STATUS[meta.status] ?? { label: meta.status, cls: "bg-ink-100 text-ink-700" } : null;
 
   return (
-    <section className={`fp-card flex min-w-0 flex-col gap-3 border-t-4 p-3 sm:p-4 ${barva.trak}`} aria-label={info.naziv}>
+    <section className={`fp-card flex min-w-0 flex-col gap-3 border-t-4 p-3 sm:p-4 ${trak}`} aria-label={info.naziv}>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-[min(100%,14rem)] flex-1 items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white p-1.5" title={info.naziv}>
@@ -193,7 +199,7 @@ export function PoskusPanel({
               {pogled === "povzetek" && <Povzetek poskus={izbran} />}
               {pogled === "spoznanja" &&
                 (izbran.spoznanja ? (
-                  <Besedilo>{izbran.spoznanja}</Besedilo>
+                  <Spoznanja>{izbran.spoznanja}</Spoznanja>
                 ) : (
                   <WarningText>Manjka spoznanja.md.</WarningText>
                 ))}
@@ -201,7 +207,7 @@ export function PoskusPanel({
               {pogled === "deli" && <Deli napaka={napakaJson(izbran.deli)} deli={deli} />}
               {pogled === "datoteke" && <SeznamDatotek poskus={izbran} url={url} />}
               {pogled === "ocena" && samoBranje && <OcenaPrikaz ocena={ocena} />}
-              {pogled === "ocena" && !samoBranje && <OcenaObrazec key={`${ai}/${izbran.poskus}/${ocena?.datum ?? ""}`} ocena={ocena} onShrani={onShraniOceno} />}
+              {pogled === "ocena" && !samoBranje && <OcenaObrazec key={`${del}/${ai.koda}/${izbran.poskus}/${ocena?.datum ?? ""}`} ocena={ocena} onShrani={onShraniOceno} />}
             </div>
           </div>
         </>
@@ -241,7 +247,7 @@ function Povzetek({ poskus }: { poskus: Poskus }) {
     <div className="flex flex-col gap-3 text-sm">
       {napaka && <ErrorText>meta.json: {napaka}</ErrorText>}
       {!poskus.meta && <WarningText>Manjka meta.json.</WarningText>}
-      {meta?.povzetek && <p className="text-ink-800">{meta.povzetek}</p>}
+      {meta?.povzetek && <p className="rounded-lg border-l-4 border-fines-500 bg-fines-50 px-3 py-2 leading-relaxed text-ink-900">{meta.povzetek}</p>}
       {!!meta?.orodja?.length && (
         <div>
           <div className="text-xs font-semibold text-ink-600">Orodja</div>
@@ -261,20 +267,11 @@ function Povzetek({ poskus }: { poskus: Poskus }) {
         </WarningText>
       )}
       {poskus.porocilo ? (
-        <Besedilo>{poskus.porocilo}</Besedilo>
+        <Porocilo>{poskus.porocilo}</Porocilo>
       ) : (
         <WarningText>Manjka porocilo.md.</WarningText>
       )}
     </div>
-  );
-}
-
-/** Markdown kot navadno besedilo (brez dodatne knjižnice). */
-export function Besedilo({ children }: { children: string }) {
-  return (
-    <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-ink-50 p-3 font-sans text-sm text-ink-800">
-      {children}
-    </pre>
   );
 }
 

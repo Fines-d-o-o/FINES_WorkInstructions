@@ -1,0 +1,4 @@
+[
+  { "koda": "astra", "naziv": "GPT-6.2 Astra", "orodje": "Codex v VS Code", "model": "gpt-6.2-astra", "logo": "/ai/chatgpt.svg", "aktiven": true, "privzet": false },
+  { "koda": "fable", "naziv": "Claude Fable 5.2", "orodje": "Claude Code v VS Code", "model": "claude-fable-5-2", "logo": "/ai/claude.svg", "aktiven": true, "privzet": true }
+]

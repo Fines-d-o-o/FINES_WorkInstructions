@@ -9,6 +9,36 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    verzija: "7.02",
+    datum: "29. 11. 2026",
+    spremembe: [
+      "Potrdi za generiranje je zaklenjen, če je ocena pod 4,5 ali poskus ni ocenjen. Ključavnica ob gumbu ga po opozorilu (slabi videi, več generacij, večji stroški) odklene; pravilo preveri tudi strežnik.",
+    ],
+  },
+  {
+    verzija: "7.01",
+    datum: "29. 11. 2026",
+    spremembe: [
+      "Dostop uporabnikov (Podatki → Dostop uporabnikov): za vsakega uporabnika sistema označiš strani, ki jih vidi, enako kot v Fines - Production. Pravice za pisanje preverja tudi baza.",
+      "Ločene admin prijave (ikona ščita) ni več - vsak dela s svojo prijavo. Modul Admin se imenuje Priprava navodil; kdor ima samo Navodila, nima menija.",
+      "AI generiranje videov: razvojnik odda in spremlja zahteve; V trening, Družina, Končano, Zavrni in proračun ima, kdor ima stran AI trening.",
+      "Zahteva izven družine: če ustrezne družine ni, jo razvojnik odda s predlogom imena, vodja jo doda obstoječi družini ali ustvari novo (zaklenjeno do potrditve modela).",
+    ],
+  },
+  {
+    verzija: "6.01",
+    datum: "29. 11. 2026",
+    spremembe: [
+      "AI trening: gumb Nastavitve - AI-ji za trening (ime, model, orodje, logo, na voljo, predizbran). Pri Novem modelu izbereš, s katerimi AI-ji se trenira; gumb AI-ji modela izbiro kasneje spremeni.",
+      "Zavihek Primerjava se imenuje Trening in se prilagodi številu AI-jev; primerjalna tabela je samo pri dveh ali več. Tabela Pregleda ima skupino stolpcev za vsak AI in stolpec Generiranje.",
+      "Poročilo, spoznanja in skupno znanje so oblikovani (razdelki, kazalo, tabele, kategorije) namesto surovega besedila.",
+      "Definicija polizdelkov: STEP in kosovnica (Excel), preverjanje ujemanja, izbira elementov v drevesu. Vsak polizdelek ima svoj zavihek, prompt, poskuse in ocene; definicija gre v skupno znanje.",
+      "Potrdi za generiranje: model se objavi in njegova družina (prost seznam) se odklene razvojnikom; družino je mogoče zakleniti.",
+      "AI video creation se imenuje AI generiranje videov in ima dva koraka: seznam potrjenih družin s primerom videa, nato oddaja zahteve za vse videe ali samo izbrane. Zaklep preveri tudi baza.",
+      "Varnost: prek poti do datotek poskusa ni več mogoče priti do vhodnih CAD datotek.",
+    ],
+  },
+  {
     verzija: "5.05",
     datum: "22. 11. 2026",
     spremembe: [

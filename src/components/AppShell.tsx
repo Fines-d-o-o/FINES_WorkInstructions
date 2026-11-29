@@ -1,47 +1,82 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ChevronLeft, Home, Info, LogOut, Menu, Shield, ShieldCheck, X } from "lucide-react";
-import { NAV, aktivnaPostavka, findNav, parentHref, type NavGroup, type NavItem, type NavSekcija } from "@/lib/nav";
+import { ChevronDown, ChevronLeft, Home, Info, Lock, LogOut, Menu, X } from "lucide-react";
+import { aktivnaPostavka, findNav, parentHref, stranZaDostop, type NavGroup, type NavItem, type NavSekcija } from "@/lib/nav";
+import { Dostop, DostopContext, POLN_DOSTOP, NAVODILA_HREF, TRENING_HREF, naloziMojDostop, useDostop } from "@/lib/dostop";
 import { lahkoZapustim } from "@/lib/neshranjeno";
 import { odjava, useSeja } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
 import { APP_VERSION, CHANGELOG } from "@/lib/changelog";
 import { Button, IconButton } from "./ui/Button";
 import { Modal } from "./ui/Modal";
-import { Loading } from "./ui/Notice";
+import { ErrorText, Loading } from "./ui/Notice";
 import { Prijava } from "./Prijava";
 import { ToastProvider } from "./ui/Toast";
-import { AdminProvider, useAdmin } from "./Admin";
 import { useStevecZahtev } from "@/lib/aiZahteve";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const seja = useSeja();
 
+  const uid = seja?.user.id ?? null;
+  const email = seja?.user.email;
+  // Dostop velja za uporabnika, za katerega je naložen
+  const [nalozen, setNalozen] = useState<{ uid: string; dostop?: Dostop; napaka?: string } | null>(null);
+  useEffect(() => {
+    if (!supabaseConfigured || !uid) return;
+    let preklic = false;
+    naloziMojDostop(email).then(
+      (dostop) => !preklic && setNalozen({ uid, dostop }),
+      (e: Error) => !preklic && setNalozen({ uid, napaka: e.message }),
+    );
+    return () => {
+      preklic = true;
+    };
+  }, [uid, email]);
+
   // Brez prijave aplikacija pokaže samo prijavno okno (podatke ščiti tudi RLS v bazi).
   if (supabaseConfigured && seja === undefined) return <Loading />;
   if (supabaseConfigured && !seja) return <Prijava />;
+  const zame = nalozen?.uid === uid ? nalozen : null;
+  const dostop = supabaseConfigured ? zame?.dostop : POLN_DOSTOP;
+  if (zame?.napaka)
+    return (
+      <div className="p-4">
+        <ErrorText>Napaka pri preverjanju dostopa: {zame.napaka}. Osveži stran.</ErrorText>
+      </div>
+    );
+  if (!dostop) return <Loading />;
 
   return (
-    <ToastProvider>
-      <AdminProvider email={seja?.user.email}>
-        <Okvir email={seja?.user.email}>{children}</Okvir>
-      </AdminProvider>
-    </ToastProvider>
+    <DostopContext.Provider value={dostop}>
+      <ToastProvider>
+        <Okvir email={email}>{children}</Okvir>
+      </ToastProvider>
+    </DostopContext.Provider>
   );
 }
 
-/** Glava, leva navigacija (samo med admin dostopom), vsebina in noga. */
+/** Glava, leva navigacija (dovoljene strani), vsebina in noga. */
 function Okvir({ email, children }: { email?: string; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { admin, glavniAdmin, seja: adminSeja, odpriPrijavo, odjava: odjavaAdmina } = useAdmin();
+  const dostop = useDostop();
+  const nav = dostop.nav;
+  const dovoljene = dostop.dovoljene;
+  // Kdor vidi samo Navodila (proizvodnja), nima menija - skeniranje čez celo širino.
+  const imaMeni = dovoljene.some((i) => i.href !== NAVODILA_HREF);
+  // Brez Navodil domača stran (skeniranje) nima pomena -> prva dovoljena stran.
+  const preusmeri = pathname === "/" && !dostop.ima(NAVODILA_HREF) ? (dovoljene[0]?.href ?? null) : null;
+  useEffect(() => {
+    if (preusmeri) router.replace(preusmeri);
+  }, [preusmeri, router]);
+  const stranDovoljena = dostop.ima(stranZaDostop(pathname));
   // Meni je odprt samo na strani, kjer je bil odprt -> ob menjavi strani se zapre.
   const [menuOdprtNa, setMenuOdprtNa] = useState<string | null>(null);
-  const menuOpen = admin && menuOdprtNa === pathname;
+  const menuOpen = imaMeni && menuOdprtNa === pathname;
   const setMenuOpen = (open: boolean) => setMenuOdprtNa(open ? pathname : null);
   const [infoOpen, setInfoOpen] = useState(false);
   // Ročno razprti moduli menija; modul trenutne strani je vedno razprt.
@@ -64,14 +99,25 @@ function Okvir({ email, children }: { email?: string; children: ReactNode }) {
     });
   }
 
+  function modul(group: NavGroup) {
+    const aktiven = current?.group.label === group.label;
+    const prikazan = aktiven || odprtiModuli.has(group.label);
+    return (
+      <NavModul key={group.label} group={group} aktiven={aktiven} prikazan={prikazan} onPreklopi={() => preklopiModul(group.label, prikazan)}>
+        {group.sekcije.map((sekcija) => (
+          <NavSekcijaBlok key={sekcija.label} sekcija={sekcija} current={current?.item} pathname={pathname} />
+        ))}
+      </NavModul>
+    );
+  }
+
   function nazaj() {
     if (lahkoZapustim()) router.push(parentHref(pathname));
   }
 
   async function exitApp() {
     if (!lahkoZapustim()) return;
-    // Odjava (tudi admina) -> aplikacija pokaže prijavno okno; zavihek se zapre, če ga je odprla skripta.
-    if (adminSeja) await odjavaAdmina();
+    // Odjava -> aplikacija pokaže prijavno okno; zavihek se zapre, če ga je odprla skripta.
     await odjava();
     window.close();
   }
@@ -81,26 +127,26 @@ function Okvir({ email, children }: { email?: string; children: ReactNode }) {
       <div className="flex min-h-dvh flex-col">
         {/* ============ GLAVA ============ */}
         <header className="sticky top-0 z-40 border-b-4 border-fines-500 bg-white">
-          <div className="flex h-16 items-center gap-2 px-3 sm:px-4">
-            {admin && (
+          <div className="flex h-16 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
+            {imaMeni && (
               <IconButton hint="Odpri navigacijski meni" icon={Menu} className="lg:hidden" onClick={() => setMenuOpen(true)} />
             )}
             <Link
               href="/"
               title="Pojdi na domačo stran"
-              className="flex shrink-0 items-center"
+              className="flex min-w-0 items-center"
               onClick={(e) => {
                 if (!lahkoZapustim()) e.preventDefault();
               }}
             >
-              <Image src="/fines-logo.png" alt="FINES d.o.o. logotip" width={136} height={36} priority />
+              <Image src="/fines-logo.png" alt="FINES d.o.o. logotip" width={136} height={36} priority className="h-auto w-24 sm:w-[136px]" />
             </Link>
             {!isHome && (
               <Button
                 hint="Vrni se na nadrejeno stran"
                 variant="neutral"
                 icon={ChevronLeft}
-                className="ml-2 hidden sm:inline-flex"
+                className="ml-2 max-sm:!hidden"
                 onClick={nazaj}
               >
                 Nazaj
@@ -108,30 +154,24 @@ function Okvir({ email, children }: { email?: string; children: ReactNode }) {
             )}
             <h1 className="ml-2 min-w-0 flex-1 truncate text-base font-bold text-ink-800 sm:text-lg">{title}</h1>
             {!isHome && (
-              <IconButton hint="Vrni se na nadrejeno stran" variant="neutral" icon={ChevronLeft} className="sm:hidden" onClick={nazaj} />
+              <IconButton hint="Vrni se na nadrejeno stran" variant="neutral" icon={ChevronLeft} className="sm:!hidden" onClick={nazaj} />
             )}
-            <IconButton
-              hint={admin ? "Admin dostop je odprt - odjava admina" : "Admin dostop za urejanje navodil"}
-              icon={admin ? ShieldCheck : Shield}
-              variant={admin ? "primary" : "ghost"}
-              onClick={odpriPrijavo}
-            />
             <IconButton hint="Prikaži verzije in spremembe aplikacije" icon={Info} onClick={() => setInfoOpen(true)} />
             <span className="hidden text-xs text-ink-500 md:inline" title="Prijavljeni uporabnik">
-              {adminSeja ? `${adminSeja.user.email} (admin)` : glavniAdmin ? `${email} (admin)` : email}
+              {email}
             </span>
-            <Button hint="Odjavi se in zapri aplikacijo" variant="primary" icon={LogOut} onClick={exitApp}>
+            <Button hint="Odjavi se in zapri aplikacijo" variant="primary" icon={LogOut} className="max-sm:w-10 max-sm:rounded-full max-sm:!px-0" onClick={exitApp}>
               <span className="hidden sm:inline">Izhod</span>
             </Button>
           </div>
         </header>
 
         <div className="flex flex-1">
-          {/* ============ LEVA NAVIGACIJA (samo med admin dostopom) ============ */}
+          {/* ============ LEVA NAVIGACIJA ============ */}
           {menuOpen && (
             <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} aria-hidden />
           )}
-          {admin && (
+          {imaMeni && (
             <aside
               className={`fixed inset-y-0 left-0 z-50 flex w-72 transform flex-col bg-ink-800 text-ink-100 transition-transform lg:sticky lg:top-16 lg:z-0 lg:h-[calc(100dvh-4rem)] lg:w-64 lg:translate-x-0 ${
                 menuOpen ? "translate-x-0" : "-translate-x-full"
@@ -150,31 +190,17 @@ function Okvir({ email, children }: { email?: string; children: ReactNode }) {
                 <NavLink href="/" active={isHome} icon={Home} hint="Pojdi na skeniranje naloga">
                   Domov
                 </NavLink>
-                <div className="flex flex-col gap-2">
-                  {NAV.map((group) => {
-                    const aktiven = current?.group === group;
-                    const prikazan = aktiven || odprtiModuli.has(group.label);
-                    return (
-                      <NavModul
-                        key={group.label}
-                        group={group}
-                        aktiven={aktiven}
-                        prikazan={prikazan}
-                        onPreklopi={() => preklopiModul(group.label, prikazan)}
-                      >
-                        {group.sekcije.map((sekcija) => (
-                          <NavSekcijaBlok key={sekcija.label} sekcija={sekcija} current={current?.item} pathname={pathname} />
-                        ))}
-                      </NavModul>
-                    );
-                  })}
-                </div>
+                <div className="flex flex-col gap-2">{nav.filter((g) => !g.dno).map(modul)}</div>
               </nav>
+              {/* Moduli na spodnjem robu menija (Podatki) - vidni tudi, ko meni drsi */}
+              {nav.some((g) => g.dno) && (
+                <div className="flex shrink-0 flex-col gap-2 border-t border-white/10 px-3 py-3">{nav.filter((g) => g.dno).map(modul)}</div>
+              )}
             </aside>
           )}
 
           {/* ============ VSEBINA ============ */}
-          <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6">{children}</main>
+          <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6">{preusmeri ? <Loading /> : stranDovoljena ? children : <NiDostopa prva={dovoljene[0]} />}</main>
         </div>
 
         {/* ============ NOGA ============ */}
@@ -204,8 +230,24 @@ function Okvir({ email, children }: { email?: string; children: ReactNode }) {
   );
 }
 
+/** Stran, ki je uporabnik nima dodeljene (Podatki → Dostop uporabnikov). */
+function NiDostopa({ prva }: { prva?: NavItem }) {
+  return (
+    <div className="mx-auto mt-8 flex max-w-md flex-col items-center gap-3 text-center">
+      <Lock className="h-10 w-10 text-ink-400" aria-hidden />
+      <h2 className="text-xl font-bold text-ink-900">Ni dostopa</h2>
+      <p className="text-sm text-ink-600">Do te strani nimaš dostopa. Če ga potrebuješ, se obrni na skrbnika aplikacije.</p>
+      {prva && (
+        <Link href={prva.href} title={prva.hint} className="inline-flex h-10 items-center rounded-lg border border-ink-200 bg-white px-4 text-sm font-semibold text-ink-700 hover:bg-ink-100">
+          Odpri {prva.label}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 /**
- * Modul menija (Proizvodnja, Admin ...): rahlo svetlejši blok, glava razpre / zloži vsebino.
+ * Modul menija (Proizvodnja, Priprava navodil ...): rahlo svetlejši blok, glava razpre / zloži vsebino.
  * Razdelki in postavke so zamaknjeni desno od imena modula.
  */
 function NavModul({
@@ -255,7 +297,7 @@ function NavSekcijaBlok({ sekcija, current, pathname }: { sekcija: NavSekcija; c
           item.children ? (
             <NavPodmeni key={item.href} item={item} pathname={pathname} />
           ) : (
-            <NavLink key={item.href} href={item.href} active={current === item} icon={item.icon} hint={item.hint} kmalu={item.kmalu} znacka={item.znacka}>
+            <NavLink key={item.href} href={item.href} active={current?.href === item.href} icon={item.icon} hint={item.hint} kmalu={item.kmalu} znacka={item.znacka}>
               {item.label}
             </NavLink>
           ),
@@ -341,9 +383,9 @@ function NavLink({
   );
 }
 
-/** Število oddanih AI zahtev, ki čakajo na obdelavo (meni je viden samo adminu). */
+/** Število oddanih AI zahtev, ki čakajo na obdelavo (samo vodja razvoja). */
 function ZnackaZahtev() {
-  const n = useStevecZahtev(true);
+  const n = useStevecZahtev(useDostop().ima(TRENING_HREF));
   if (!n) return null;
   return (
     <span

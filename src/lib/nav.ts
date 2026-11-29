@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BookOpenText, Clapperboard, Factory, Link2, ListChecks, Settings, ShieldCheck, Sparkles } from "lucide-react";
+import { BookOpenText, Clapperboard, Factory, Link2, ListChecks, Database, FolderCog, Settings, Sparkles, UserCog } from "lucide-react";
 
 export type NavItem = {
   label: string;
@@ -24,9 +24,11 @@ export type NavGroup = {
   label: string;
   icon: LucideIcon;
   sekcije: NavSekcija[];
+  /** Modul je pritrjen na spodnji rob menija. */
+  dno?: boolean;
 };
 
-/** Meni je viden samo med admin dostopom. */
+/** Meni pokaže samo strani, do katerih ima uporabnik dostop (dostop.ts). Poti so tudi ključi dostopa - ne spreminjaj jih. */
 export const NAV: NavGroup[] = [
   {
     label: "Proizvodnja",
@@ -46,8 +48,8 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    label: "Admin",
-    icon: ShieldCheck,
+    label: "Priprava navodil",
+    icon: FolderCog,
     sekcije: [
       {
         label: "AI orodja",
@@ -56,13 +58,13 @@ export const NAV: NavGroup[] = [
             label: "AI trening",
             href: "/admin/trening",
             icon: Sparkles,
-            hint: "Pregled in primerjava AI treningov",
+            hint: "Treniraj AI in potrdi družine",
           },
           {
-            label: "AI video creation",
+            label: "AI generiranje videov",
             href: "/admin/ai-video",
             icon: Clapperboard,
-            hint: "Oddaj datoteke za AI video navodila",
+            hint: "Oddaj zahtevo za potrjeno družino",
             znacka: "ai-zahteve",
           },
         ],
@@ -92,6 +94,24 @@ export const NAV: NavGroup[] = [
       },
     ],
   },
+  {
+    label: "Podatki",
+    icon: Database,
+    dno: true,
+    sekcije: [
+      {
+        label: "Nastavitve",
+        items: [
+          {
+            label: "Dostop uporabnikov",
+            href: "/podatki/nastavitve",
+            icon: UserCog,
+            hint: "Določi, katere strani vidi uporabnik",
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 /** Ali je stran (ali njena podstran) na poti `href`. */
@@ -114,6 +134,28 @@ export function findNav(pathname: string) {
     }
   }
   return null;
+}
+
+/** Pot strani, po kateri se preverja dostop. Domača stran (skeniranje) in prikaz navodila sodita k Navodilom. */
+export function stranZaDostop(pathname: string): string | null {
+  if (pathname === "/" || pathname.startsWith("/navodila/")) return "/proizvodnja/navodila";
+  const c = findNav(pathname);
+  return c ? (c.sub?.href ?? c.item.href) : null;
+}
+
+/** Meni samo s stranmi, ki jih `ima` dovoli (prazni razdelki in moduli izpadejo). */
+export function filtrirajNav(ima: (href: string) => boolean): NavGroup[] {
+  return NAV.map((g) => ({
+    ...g,
+    sekcije: g.sekcije
+      .map((s) => ({
+        ...s,
+        items: s.items
+          .map((i) => (i.children ? { ...i, children: i.children.filter((c) => ima(c.href)) } : i))
+          .filter((i) => (i.children ? i.children.length > 0 : ima(i.href))),
+      }))
+      .filter((s) => s.items.length > 0),
+  })).filter((g) => g.sekcije.length > 0);
 }
 
 /** Vse strani (postavke brez podmenija + postavke podmenijev). */

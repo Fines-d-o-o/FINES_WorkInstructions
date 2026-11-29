@@ -1,10 +1,9 @@
-import type { AiKoda, Json } from "@/lib/trening";
+import type { AiModel, Json } from "@/lib/trening";
 
-/** Barva traku AI-ja na panelu poskusa - Fines barve: Astra temno siva, Fable oranžna (logotip: AiLogo). */
-export const BARVA_AI: Record<AiKoda, { trak: string }> = {
-  astra: { trak: "border-t-ink-700" },
-  fable: { trak: "border-t-fines-500" },
-};
+const TRAKOVI = ["border-t-fines-500", "border-t-ink-700", "border-t-ink-400", "border-t-fines-200"];
+/** Trak panela poskusa - Fines barve po vrsti; privzeti AI je oranžen. */
+export const trakAi = (aiji: AiModel[], koda: string) =>
+  TRAKOVI[[...aiji].sort((a, b) => Number(b.privzet) - Number(a.privzet)).findIndex((a) => a.koda === koda) % TRAKOVI.length] ?? TRAKOVI[1];
 
 export function velikost(b: number) {
   if (b < 1024) return `${b} B`;

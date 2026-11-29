@@ -1,6 +1,8 @@
 // AI trening - klici iz brskalnika na lokalni API (/api/trening). Vsak klic nosi žeton prijave.
 import { db } from "./supabase";
-import type { AiKoda, Ocena, TreningIndeks } from "./trening";
+import type { AiKoda, AiModel, Ocena, Polizdelki, TreningIndeks } from "./trening";
+import type { Sestava } from "./sestava";
+import type { Potrditev } from "./treningStreznik";
 
 export async function zeton(): Promise<string> {
   const { data } = await db().auth.getSession();
@@ -21,20 +23,21 @@ export async function naloziIndeks(): Promise<{ indeks: TreningIndeks; zeton: st
   return { indeks: await odgovor<TreningIndeks>(r), zeton: t };
 }
 
-export async function shraniOceno(model: string, ai: AiKoda, poskus: string, ocena: Ocena) {
+export async function shraniOceno(model: string, ai: AiKoda, poskus: string, ocena: Ocena, del: string) {
   const r = await fetch("/api/trening", {
     method: "POST",
     headers: { Authorization: `Bearer ${await zeton()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ akcija: "ocena", model, ai, poskus, ocena }),
+    body: JSON.stringify({ akcija: "ocena", model, del, ai, poskus, ocena }),
   });
   await odgovor(r);
 }
 
-export async function ustvariModel(id: string, naziv: string, opis: string, datoteke: File[]) {
+export async function ustvariModel(id: string, naziv: string, opis: string, ai: AiKoda[], datoteke: File[]) {
   const f = new FormData();
   f.set("id", id);
   f.set("naziv", naziv);
   f.set("opis", opis);
+  f.set("ai", ai.join(","));
   for (const d of datoteke) f.append("datoteke", d);
   const r = await fetch("/api/trening", { method: "POST", headers: { Authorization: `Bearer ${await zeton()}` }, body: f });
   await odgovor(r);
@@ -53,10 +56,35 @@ async function akcija<T>(telo: Record<string, unknown>): Promise<T> {
   return odgovor<T>(r);
 }
 
+/** Doda STEP / kosovnico obstoječemu modelu. */
+export async function dodajVhod(model: string, datoteke: File[]) {
+  const f = new FormData();
+  f.set("akcija", "vhod");
+  f.set("id", model);
+  for (const d of datoteke) f.append("datoteke", d);
+  const r = await fetch("/api/trening", { method: "POST", headers: { Authorization: `Bearer ${await zeton()}` }, body: f });
+  await odgovor(r);
+}
+
+/** STEP drevo in kosovnica modela. */
+export async function naloziSestavo(model: string): Promise<Sestava> {
+  const r = await fetch(`/api/trening?sestava=${encodeURIComponent(model)}`, { headers: { Authorization: `Bearer ${await zeton()}` }, cache: "no-store" });
+  return odgovor<Sestava>(r);
+}
+
+export const shraniAi = (ai: AiModel[]) => akcija({ akcija: "ai", ai });
+export const shraniAiModela = (model: string, ai: AiKoda[]) => akcija({ akcija: "ai-modela", model, ai });
+export const shraniPolizdelke = (model: string, polizdelki: Polizdelki) => akcija({ akcija: "polizdelki", model, polizdelki });
+/** Objavi model in odklene družino za generiranje. */
+export const potrdiDruzino = (potrditev: Potrditev) => akcija<{ druzina: string; videov: number }>({ akcija: "potrdi", potrditev });
+
+/** Družino, dodeljeno zahtevi, zapiše tudi v njen model (samo lokalni strežnik). */
+export const uskladiZahtevo = (id: number) => akcija({ akcija: "uskladi-zahtevo", id });
+
 /** Objavi trening na produkcijo (samo lokalni strežnik). */
 export const objaviTrening = () => akcija<{ modelov: number; poskusov: number; datotek: number }>({ akcija: "objavi" });
 
-/** Zahtevo AI video creation prenese v nov model treninga (samo lokalni strežnik) in ustvari sličico iz STEP. */
+/** Zahtevo AI generiranja videov prenese v nov model treninga (samo lokalni strežnik) in ustvari sličico iz STEP. */
 export const zahtevaVTrening = (id: number) =>
   akcija<{ koda: string; datotek: number; slikaNapaka: string | null }>({ akcija: "zahteva", id });
 

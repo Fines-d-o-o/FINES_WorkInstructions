@@ -1,13 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   Ban,
   Box,
+  ChevronLeft,
   CheckCircle2,
   FileSpreadsheet,
   FolderInput,
+  FolderPlus,
   Image as ImageIcon,
+  LayoutGrid,
+  ListChecks,
   Pencil,
   RefreshCw,
   Send,
@@ -28,6 +33,9 @@ import {
   type VrstaDatoteke,
   type Zahteva,
 } from "@/lib/aiZahteve";
+import { TRENING_HREF, useDostop } from "@/lib/dostop";
+import { naloziDruzine, urljiDruzin, type Druzina } from "@/lib/druzine";
+import { CELOTA } from "@/lib/trening";
 import { jeLokalno, zahtevaVTrening } from "@/lib/treningApi";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -37,7 +45,12 @@ import { FilterIskanje, FilterIzbira, FilterPolje, FilterPreklopnik, FilterVrsti
 import { Izvoz } from "@/components/ui/Izvoz";
 import { ujemaIskanje } from "@/lib/iskanje";
 import { danesIso, prenesiXlsx } from "@/lib/excel";
+import { useSeja } from "@/lib/auth";
+import { lahkoZapustim, useNeshranjeno } from "@/lib/neshranjeno";
 import { useToast } from "@/components/ui/Toast";
+import { Zavihki } from "@/components/ui/Zavihki";
+import { DodeliDruzinoOkno } from "./DodeliDruzinoOkno";
+import { DruzinePregled, PovzetekDruzine, ZnanjeDruzine } from "./DruzinePregled";
 import { datumCas, velikost } from "@/components/trening/oblika";
 
 const POLJE =
@@ -60,24 +73,33 @@ const usd = (v: number) => `${v.toLocaleString("sl-SI", { minimumFractionDigits:
 const tisoc = (v: number) => v.toLocaleString("sl-SI");
 
 /**
- * AI video creation: razvojnik odda STEP, kosovnico, slike in pojasnila; zahteva gre v vrsto.
- * Admin jo na lokalnem strežniku prenese v AI trening in generira video (zdaj z naročnino v VS Code,
+ * AI generiranje videov v dveh korakih: seznam potrjenih družin -> oddaja zahteve za družino (STEP, kosovnica,
+ * slike, izbrani videi). Zahteva gre v vrsto.
+ * Vodja razvoja jo na lokalnem strežniku prenese v AI trening in generira video (zdaj z naročnino v VS Code,
  * kasneje prek API kreditov - poraba je prikazana zgoraj desno).
  */
-export function AiVideo() {
+export function AiVideo({ druzinaId, brezDruzine = false }: { druzinaId?: number; brezDruzine?: boolean }) {
   const notify = useToast();
+  // vodja razvoja (stran AI trening) obdeluje zahteve, razvojnik jih samo odda in spremlja
+  const vodja = useDostop().ima(TRENING_HREF);
   const [zahteve, setZahteve] = useState<Zahteva[] | null>(null);
   const [poraba, setPoraba] = useState<Poraba | null>(null);
+  const [druzine, setDruzine] = useState<Druzina[]>([]);
+  const [urlji, setUrlji] = useState<Record<string, string>>({});
+  const [pogled, setPogled] = useState<"druzine" | "zahteve">("druzine");
   const [lokalno, setLokalno] = useState(false);
   const [napaka, setNapaka] = useState<string | null>(null);
   const [osvezujem, setOsvezujem] = useState(false);
   const [delam, setDelam] = useState<number | null>(null);
+  const [dodeli, setDodeli] = useState<Zahteva | null>(null);
   const [zavrni, setZavrni] = useState<Zahteva | null>(null);
 
   const nalozi = useCallback(async () => {
     setOsvezujem(true);
     try {
-      const [z, p, l] = await Promise.all([naloziZahteve(), naloziPorabo(), jeLokalno()]);
+      const [z, p, l, d] = await Promise.all([naloziZahteve(), naloziPorabo(), jeLokalno(), naloziDruzine()]);
+      setDruzine(d);
+      setUrlji(await urljiDruzin(d));
       setZahteve(z);
       setPoraba(p);
       setLokalno(l);
@@ -132,65 +154,177 @@ export function AiVideo() {
   if (napaka && !zahteve) return <ErrorText>{napaka}</ErrorText>;
   if (!zahteve || !poraba) return <Loading />;
 
-  const cakajo = zahteve.filter((z) => z.status === "oddano").length;
+  const druzina = druzinaId === undefined ? null : (druzine.find((d) => d.id === druzinaId) ?? null);
+  const odprte = (id: number) => zahteve.filter((z) => z.druzina_id === id && (z.status === "oddano" || z.status === "v_delu")).length;
+  const prikazane = brezDruzine ? zahteve.filter((z) => z.druzina_id === null) : druzinaId === undefined ? zahteve : zahteve.filter((z) => z.druzina_id === druzinaId);
+  const cakajo = prikazane.filter((z) => z.status === "oddano").length;
+
+  const tabela = (
+    <>
+      <p className="text-sm text-ink-500">
+        {prikazane.length} zahtev · {cakajo} čaka na obdelavo.
+        {vodja && !lokalno && " Prenos v trening je mogoč samo na lokalnem strežniku."}
+      </p>
+      <ZahteveTabela
+        zahteve={prikazane}
+        druzine={druzine}
+        lokalno={lokalno}
+        vodja={vodja}
+        onDodeli={setDodeli}
+        delam={delam}
+        onVTrening={vTrening}
+        onKoncano={(z) => status(z, "koncano")}
+        onZavrni={setZavrni}
+        onPrenesi={prenesi}
+      />
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-[min(100%,18rem)] flex-1">
-          <h1 className="text-xl font-bold text-ink-900">AI video creation</h1>
+          <h1 className="text-xl font-bold text-ink-900">{druzina ? druzina.naziv : brezDruzine ? "Zahteva izven družine" : "AI generiranje videov"}</h1>
           <p className="text-sm text-ink-500">
-            Naloži 3D model, kosovnico, slike in pojasnila - AI iz njih pripravi video navodila za montažo.
+            {druzina
+              ? "Naloži 3D model, kosovnico, slike in pojasnila ter izberi, katere videe naj AI pripravi."
+              : brezDruzine
+                ? "Za izdelke brez ustrezne družine. Vodja razvoja zahtevo kasneje doda družini ali ustvari novo."
+                : "Izberi družino, ki je potrjena v AI treningu, in oddaj zahtevo za video navodila."}
           </p>
         </div>
-        <Button variant="sync" icon={RefreshCw} hint="Ponovno preberi zahteve in porabo" onClick={nalozi} disabled={osvezujem}>
+        {(druzinaId !== undefined || brezDruzine) && (
+          <Link
+            href="/admin/ai-video"
+            title="Vrni se na seznam družin"
+            onClick={(e) => {
+              if (!lahkoZapustim()) e.preventDefault();
+            }}
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-ink-200 bg-white px-4 text-sm font-semibold text-ink-700 shadow-sm hover:bg-ink-100"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden /> Vse družine
+          </Link>
+        )}
+        <Button variant="sync" icon={RefreshCw} hint="Ponovno preberi družine, zahteve in porabo" onClick={nalozi} disabled={osvezujem}>
           {osvezujem ? "Berem ..." : "Osveži"}
         </Button>
       </div>
 
       {napaka && <ErrorText>{napaka}</ErrorText>}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <NovaZahteva
-          poraba={poraba}
-          onOddano={async (id) => {
-            notify("success", `Zahteva #${id} je oddana.`);
+      {brezDruzine ? (
+        <>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <NovaZahteva
+              druzina={null}
+              poraba={poraba}
+              onOddano={async (id) => {
+                notify("success", `Zahteva #${id} je oddana.`);
+                await nalozi();
+              }}
+            />
+            <section className="fp-card p-3 text-sm text-ink-700 sm:p-4" aria-label="Postopek">
+              <h2 className="mb-2 text-base font-bold text-ink-900">Kako poteka</h2>
+              <ol className="flex list-decimal flex-col gap-1 pl-5">
+                <li>Razvojnik odda zahtevo in po želji predlaga ime družine.</li>
+                <li>Vodja razvoja jo doda obstoječi družini ali ustvari novo.</li>
+                <li>Pri novi družini vodja najprej natrenira model in ga potrdi za generiranje.</li>
+                <li>Naslednje zahteve za to družino gredo po običajni poti.</li>
+              </ol>
+            </section>
+          </div>
+          <section className="fp-card flex min-w-0 flex-col gap-3 p-3 sm:p-4" aria-label="Zahteve">
+            <h2 className="text-lg font-bold text-ink-900">Zahteve brez družine</h2>
+            {tabela}
+          </section>
+        </>
+      ) : druzinaId === undefined ? (
+        <div>
+          <Zavihki
+            label="Pogled generiranja videov"
+            value={pogled}
+            onChange={setPogled}
+            zavihki={[
+              { koda: "druzine", label: "Družine", icon: LayoutGrid, hint: "Družine, potrjene za generiranje" },
+              { koda: "zahteve", label: "Zahteve", icon: ListChecks, hint: "Vse oddane zahteve razvojnikov" },
+            ]}
+          />
+          <div className="fp-card flex min-w-0 flex-col gap-3 rounded-tl-none p-3 sm:p-4">
+            {pogled === "druzine" ? <DruzinePregled druzine={druzine} urlji={urlji} odprte={odprte} /> : tabela}
+          </div>
+        </div>
+      ) : !druzina ? (
+        <WarningText>Te družine ni na seznamu.</WarningText>
+      ) : (
+        <>
+          {!druzina.objavljena && <WarningText>Družina je zaklenjena - novih zahtev ni mogoče oddati, dokler je vodja razvoja ne potrdi.</WarningText>}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            {druzina.objavljena ? (
+              <NovaZahteva
+                druzina={druzina}
+                poraba={poraba}
+                onOddano={async (id) => {
+                  notify("success", `Zahteva #${id} je oddana.`);
+                  await nalozi();
+                }}
+              />
+            ) : (
+              <div />
+            )}
+            <div className="flex flex-col gap-4">
+              <section className="fp-card flex flex-col gap-3 p-3 sm:p-4" aria-label="Podatki družine">
+                {druzina.videi
+                  .filter((v) => v.video && urlji[v.video])
+                  .map((v) => (
+                    <figure key={v.koda}>
+                      <video
+                        src={urlji[v.video!]}
+                        poster={v.predogled ? urlji[v.predogled] : undefined}
+                        controls
+                        playsInline
+                        preload="none"
+                        title={`Primer iz treninga - ${v.naziv}`}
+                        className="aspect-video w-full rounded-lg bg-ink-900 object-contain"
+                      />
+                      <figcaption className="mt-1 text-xs text-ink-500">Primer iz treninga: {v.naziv}</figcaption>
+                    </figure>
+                  ))}
+                {druzina.opis && <p className="whitespace-pre-wrap text-sm text-ink-700">{druzina.opis}</p>}
+                <PovzetekDruzine d={druzina} odprtih={odprte(druzina.id)} />
+              </section>
+              <PorabaKartica poraba={poraba} urejanje={vodja} onShranjeno={nalozi} />
+              <section className="fp-card p-3 text-sm text-ink-700 sm:p-4" aria-label="Postopek">
+                <h2 className="mb-2 text-base font-bold text-ink-900">Kako poteka</h2>
+                <ol className="flex list-decimal flex-col gap-1 pl-5">
+                  <li>Razvojnik izbere videe in odda zahtevo z datotekami in pojasnili.</li>
+                  <li>Zahteva čaka v vrsti (značka v meniju).</li>
+                  <li>Vodja razvoja jo na lokalnem strežniku prenese v AI trening in generira izbrane videe.</li>
+                  <li>Rezultat se objavi na produkcijo (AI trening) in zahteva se označi kot končana.</li>
+                </ol>
+              </section>
+            </div>
+          </div>
+          <section className="fp-card flex min-w-0 flex-col gap-3 p-3 sm:p-4" aria-label="Zahteve">
+            <h2 className="text-lg font-bold text-ink-900">Zahteve družine</h2>
+            {tabela}
+          </section>
+          <ZnanjeDruzine d={druzina} />
+        </>
+      )}
+
+      {dodeli && (
+        <DodeliDruzinoOkno
+          key={dodeli.id}
+          zahteva={dodeli}
+          druzine={druzine}
+          onClose={() => setDodeli(null)}
+          onDodeljeno={async (naziv) => {
+            notify("success", `Zahteva #${dodeli.id} je v družini ${naziv}.`);
+            setDodeli(null);
             await nalozi();
           }}
         />
-        <div className="flex flex-col gap-4">
-          <PorabaKartica poraba={poraba} onShranjeno={nalozi} />
-          <section className="fp-card p-3 text-sm text-ink-700 sm:p-4" aria-label="Postopek">
-            <h2 className="mb-2 text-base font-bold text-ink-900">Kako poteka</h2>
-            <ol className="flex list-decimal flex-col gap-1 pl-5">
-              <li>Razvojnik odda zahtevo z datotekami in pojasnili.</li>
-              <li>Zahteva čaka v vrsti (značka v meniju).</li>
-              <li>Admin jo na lokalnem strežniku prenese v AI trening in generira video.</li>
-              <li>Rezultat se objavi na produkcijo (AI trening) in zahteva se označi kot končana.</li>
-            </ol>
-          </section>
-        </div>
-      </div>
-
-      <section className="fp-card flex min-w-0 flex-col gap-3 p-3 sm:p-4" aria-label="Zahteve">
-        <div>
-          <h2 className="text-lg font-bold text-ink-900">Zahteve</h2>
-          <p className="text-sm text-ink-500">
-            {zahteve.length} zahtev · {cakajo} čaka na obdelavo.
-            {!lokalno && " Prenos v trening je mogoč samo na lokalnem strežniku."}
-          </p>
-        </div>
-        <ZahteveTabela
-          zahteve={zahteve}
-          lokalno={lokalno}
-          delam={delam}
-          onVTrening={vTrening}
-          onKoncano={(z) => status(z, "koncano")}
-          onZavrni={setZavrni}
-          onPrenesi={prenesi}
-        />
-      </section>
-
+      )}
       <ZavrniOkno
         zahteva={zavrni}
         onClose={() => setZavrni(null)}
@@ -207,13 +341,16 @@ export function AiVideo() {
 // ---------------------------------------------------------------------
 
 type StatusFilter = "vse" | Zahteva["status"];
-type ZKljuc = "id" | "naziv" | "oddal" | "oddano" | "datoteke" | "status";
+type ZKljuc = "id" | "naziv" | "druzina" | "videi" | "oddal" | "oddano" | "datoteke" | "status";
 const RED_STATUSA: Record<Zahteva["status"], number> = { oddano: 0, v_delu: 1, koncano: 2, zavrnjeno: 3 };
 
 /** Standardna tabela zahtev: filtri (iskanje, status, oddal) z izvozom, razvrščanje po vseh stolpcih s podatki. */
 function ZahteveTabela({
   zahteve,
+  druzine,
   lokalno,
+  vodja,
+  onDodeli,
   delam,
   onVTrening,
   onKoncano,
@@ -221,7 +358,11 @@ function ZahteveTabela({
   onPrenesi,
 }: {
   zahteve: Zahteva[];
+  druzine: Druzina[];
   lokalno: boolean;
+  /** Dejanja vodje razvoja: V trening, Družina, Končano, Zavrni, prenos datotek. */
+  vodja: boolean;
+  onDodeli: (z: Zahteva) => void;
   delam: number | null;
   onVTrening: (z: Zahteva) => void;
   onKoncano: (z: Zahteva) => void;
@@ -231,10 +372,16 @@ function ZahteveTabela({
   const [iskanje, setIskanje] = useState("");
   const [status, setStatus] = useState<StatusFilter>("vse");
   const [oddal, setOddal] = useState("vsi");
+  const [druzina, setDruzina] = useState("vse");
+  const jaz = useSeja()?.user.email?.toLowerCase();
 
+  const imeDruzine = (z: Zahteva) => druzine.find((d) => d.id === z.druzina_id)?.naziv ?? "";
+  const imenaVideov = (z: Zahteva) => (z.videi_podatki ?? []).map((v) => v.naziv).join(", ");
   const sort = useRazvrscanje<Zahteva, ZKljuc>({
     id: (z) => z.id,
     naziv: (z) => z.naziv,
+    druzina: (z) => imeDruzine(z),
+    videi: (z) => z.videi.length,
     oddal: (z) => z.oddal,
     oddano: (z) => z.created_at,
     datoteke: (z) => z.datoteke.length,
@@ -244,11 +391,12 @@ function ZahteveTabela({
   const oddajniki = [...new Set(zahteve.map((z) => z.oddal))].sort((a, b) => a.localeCompare(b, "sl"));
   const poIskanju = zahteve.filter(
     (z) =>
-      ujemaIskanje(`${z.id} ${z.naziv} ${z.opis ?? ""} ${z.model_koda ?? ""} ${z.datoteke.map((d) => d.ime).join(" ")}`, iskanje) &&
-      (oddal === "vsi" || z.oddal === oddal),
+      ujemaIskanje(`${z.id} ${z.naziv} ${z.opis ?? ""} ${imeDruzine(z)} ${z.predlog_druzine ?? ""} ${imenaVideov(z)} ${z.model_koda ?? ""} ${z.datoteke.map((d) => d.ime).join(" ")}`, iskanje) &&
+      (oddal === "vsi" || z.oddal === oddal) &&
+      (druzina === "vse" || String(z.druzina_id ?? "brez") === druzina),
   );
   const vrstice = sort.razvrsti(poIskanju.filter((z) => status === "vse" || z.status === status));
-  const imaFilter = !!iskanje || status !== "vse" || oddal !== "vsi";
+  const imaFilter = !!iskanje || status !== "vse" || oddal !== "vsi" || druzina !== "vse";
 
   function izvoziExcel() {
     return prenesiXlsx(
@@ -259,6 +407,9 @@ function ZahteveTabela({
             "#": z.id,
             Zahteva: z.naziv,
             Pojasnila: z.opis ?? "",
+            Družina: imeDruzine(z),
+            "Predlog družine": z.druzina_id ? "" : (z.predlog_druzine ?? ""),
+            Videi: imenaVideov(z),
             Oddal: z.oddal,
             Oddano: datumCas(z.created_at),
             Datoteke: z.datoteke.map((d) => d.ime).join(", "),
@@ -292,6 +443,17 @@ function ZahteveTabela({
           ]}
         />
         <FilterIzbira
+          label="Družina"
+          value={druzina}
+          options={[
+            { value: "vse", label: "Vse" },
+            { value: "brez", label: "Brez družine" },
+            ...druzine.filter((d) => zahteve.some((z) => z.druzina_id === d.id)).map((d) => ({ value: String(d.id), label: d.naziv })),
+          ]}
+          onChange={setDruzina}
+          hint="Pokaži zahteve izbrane družine"
+        />
+        <FilterIzbira
           label="Oddal"
           value={oddal}
           options={[{ value: "vsi", label: "Vsi" }, ...oddajniki.map((o) => ({ value: o, label: o }))]}
@@ -302,11 +464,12 @@ function ZahteveTabela({
           <FilterPolje>
             <Button
               variant="neutral"
-              hint="Ponastavi iskanje, status in oddajnika"
+              hint="Ponastavi vse filtre zahtev"
               onClick={() => {
                 setIskanje("");
                 setStatus("vse");
                 setOddal("vsi");
+                setDruzina("vse");
               }}
             >
               Ponastavi filtre
@@ -321,7 +484,7 @@ function ZahteveTabela({
       </FilterVrstica>
 
       <TabelaOkvir>
-        <table className="w-full min-w-[60rem] text-sm">
+        <table className="w-full min-w-[72rem] text-sm">
           <thead className="fp-thead">
             <tr>
               <SortTh sort={sort} kljuc="id" desno hint="Razvrsti po številki zahteve">
@@ -329,6 +492,12 @@ function ZahteveTabela({
               </SortTh>
               <SortTh sort={sort} kljuc="naziv">
                 Zahteva
+              </SortTh>
+              <SortTh sort={sort} kljuc="druzina">
+                Družina
+              </SortTh>
+              <SortTh sort={sort} kljuc="videi" hint="Razvrsti po številu naročenih videov">
+                Videi
               </SortTh>
               <SortTh sort={sort} kljuc="oddal">
                 Oddal
@@ -361,6 +530,19 @@ function ZahteveTabela({
                     {z.model_koda && <p className="mt-1 font-mono text-xs text-ink-400">trening/modeli/{z.model_koda}/</p>}
                     {z.opomba && <p className="mt-1 text-xs text-nok-600">Opomba: {z.opomba}</p>}
                   </td>
+                  <td className="px-2 py-1.5">
+                    {z.druzina_id ? (
+                      imeDruzine(z)
+                    ) : (
+                      <>
+                        <span className="whitespace-nowrap rounded-full bg-warn-50 px-2.5 py-0.5 text-xs font-bold text-warn-700" title="Vodja razvoja zahtevi še ni dodelil družine">
+                          brez družine
+                        </span>
+                        {z.predlog_druzine && <span className="mt-1 block text-xs text-ink-500">predlog: {z.predlog_druzine}</span>}
+                      </>
+                    )}
+                  </td>
+                  <td className="max-w-[12rem] px-2 py-1.5 text-xs text-ink-600">{imenaVideov(z)}</td>
                   <td className="px-2 py-1.5 text-xs text-ink-600">{z.oddal}</td>
                   <td className="whitespace-nowrap px-2 py-1.5 text-xs text-ink-600">{datumCas(z.created_at)}</td>
                   <td className="px-2 py-1.5">
@@ -369,9 +551,10 @@ function ZahteveTabela({
                         <li key={d.id} className="flex items-baseline gap-1">
                           <button
                             type="button"
-                            title={`Prenesi ${d.ime}`}
+                            title={vodja || z.oddal.toLowerCase() === jaz ? `Prenesi ${d.ime}` : "Datoteko vidi oddajnik ali vodja"}
+                            disabled={!vodja && z.oddal.toLowerCase() !== jaz}
                             onClick={() => onPrenesi(d.pot)}
-                            className="max-w-[14rem] truncate text-left text-fines-600 hover:underline"
+                            className="max-w-[14rem] truncate text-left text-fines-600 enabled:hover:underline disabled:text-ink-600"
                           >
                             {d.ime}
                           </button>
@@ -390,12 +573,23 @@ function ZahteveTabela({
                   </td>
                   <td className="px-2 py-1.5">
                     <div className="flex flex-wrap justify-end gap-2">
-                      {lokalno && z.status === "oddano" && !z.model_koda && (
+                      {vodja && lokalno && z.status === "oddano" && !z.model_koda && (
                         <Button icon={FolderInput} hint="Prenesi datoteke v nov model AI treninga" onClick={() => onVTrening(z)} disabled={delam === z.id}>
                           V trening
                         </Button>
                       )}
-                      {odprta && (
+                      {vodja && odprta && !z.druzina_id && (
+                        <Button
+                          variant="success"
+                          icon={FolderPlus}
+                          hint={z.model_koda && !lokalno ? "Model je v treningu - dodeli na lokalnem strežniku" : "Dodaj zahtevo družini ali ustvari novo"}
+                          onClick={() => onDodeli(z)}
+                          disabled={delam === z.id || (!!z.model_koda && !lokalno)}
+                        >
+                          Družina
+                        </Button>
+                      )}
+                      {vodja && odprta && (
                         <>
                           <Button variant="success" icon={CheckCircle2} hint="Označi zahtevo kot končano" onClick={() => onKoncano(z)} disabled={delam === z.id}>
                             Končano
@@ -412,7 +606,7 @@ function ZahteveTabela({
             })}
             {vrstice.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-2 py-8 text-center text-sm text-ink-400">
+                <td colSpan={9} className="px-2 py-8 text-center text-sm text-ink-400">
                   {zahteve.length ? "Ni zahtev za izbrane filtre." : "Še ni zahtev."}
                 </td>
               </tr>
@@ -426,10 +620,16 @@ function ZahteveTabela({
 
 // ---------------------------------------------------------------------
 
-function NovaZahteva({ poraba, onOddano }: { poraba: Poraba; onOddano: (id: number) => Promise<void> }) {
+function NovaZahteva({ druzina, poraba, onOddano }: { druzina: Druzina | null; poraba: Poraba; onOddano: (id: number) => Promise<void> }) {
   const [naziv, setNaziv] = useState("");
   const [opis, setOpis] = useState("");
   const [datoteke, setDatoteke] = useState<{ vrsta: VrstaDatoteke; file: File }[]>([]);
+  // privzeto celoten komplet videov družine
+  const vsi = (druzina?.videi ?? []).map((v) => v.koda);
+  const [predlog, setPredlog] = useState("");
+  const [obseg, setObseg] = useState<"vsi" | "izbrani">("vsi");
+  const [izbrani, setIzbrani] = useState<string[]>([]);
+  const videi = obseg === "vsi" ? vsi : vsi.filter((k) => izbrani.includes(k));
   const [napredek, setNapredek] = useState<string | null>(null);
   const [napaka, setNapaka] = useState<string | null>(null);
 
@@ -450,12 +650,17 @@ function NovaZahteva({ poraba, onOddano }: { poraba: Poraba; onOddano: (id: numb
       setNapaka("Dodaj vsaj en 3D model (STEP).");
       return;
     }
+    if (druzina && !videi.length) {
+      setNapaka("Izberi vsaj en video.");
+      return;
+    }
     setNapaka(null);
     setNapredek("Oddajam ...");
     try {
-      const id = await oddajZahtevo(naziv.trim(), opis.trim(), datoteke, (n, vse) => setNapredek(`Nalagam datoteke ${n}/${vse} ...`));
+      const id = await oddajZahtevo(naziv.trim(), opis.trim(), druzina ? { id: druzina.id, videi } : { predlog: predlog.trim() }, datoteke, (n, vse) => setNapredek(`Nalagam datoteke ${n}/${vse} ...`));
       setNaziv("");
       setOpis("");
+      setPredlog("");
       setDatoteke([]);
       await onOddano(id);
     } catch (err) {
@@ -465,6 +670,7 @@ function NovaZahteva({ poraba, onOddano }: { poraba: Poraba; onOddano: (id: numb
     }
   }
 
+  useNeshranjeno(!!naziv || !!opis || !!predlog || datoteke.length > 0);
   const skupaj = datoteke.reduce((s, d) => s + d.file.size, 0);
 
   return (
@@ -475,6 +681,48 @@ function NovaZahteva({ poraba, onOddano }: { poraba: Poraba; onOddano: (id: numb
           Naziv sestava
           <input required value={naziv} onChange={(e) => setNaziv(e.target.value)} title="Naziv sestava, npr. Voziček delovni mali" className={POLJE} />
         </label>
+        {druzina ? (
+          <>
+        <FilterPreklopnik
+          label="Kaj naj AI pripravi"
+          value={obseg}
+          onChange={setObseg}
+          options={[
+            { value: "vsi", label: "Vse videe", hint: "Pripravi vse videe te družine", stevilo: vsi.length },
+            { value: "izbrani", label: "Samo izbrane", hint: "Pripravi samo izbrane videe ali podsestave" },
+          ]}
+        />
+        <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Videi">
+          {druzina.videi.map((v) => {
+            const izbran = videi.includes(v.koda);
+            return (
+              <label
+                key={v.koda}
+                title={obseg === "vsi" ? "Vključeno - pripravijo se vsi videi" : `Naroči video ${v.naziv}`}
+                className={`flex min-h-11 min-w-0 items-center gap-3 rounded-lg border px-3 py-2 text-sm ${izbran ? "border-fines-500 bg-fines-50" : "border-ink-200 bg-white hover:bg-ink-100"} ${obseg === "vsi" ? "" : "cursor-pointer"}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={izbran}
+                  disabled={obseg === "vsi"}
+                  onChange={(e) => setIzbrani((x) => (e.target.checked ? [...x, v.koda] : x.filter((k) => k !== v.koda)))}
+                  className="h-4 w-4 shrink-0 accent-fines-500"
+                />
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-ink-900">{v.naziv}</span>
+                  <span className="block text-xs text-ink-500">{v.koda === CELOTA ? "končni izdelek" : `polizdelek · ${v.elementi.length} elementov`}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+          </>
+        ) : (
+          <label className="flex flex-col gap-1 text-xs font-semibold text-ink-600">
+            Predlog družine (neobvezno)
+            <input value={predlog} maxLength={80} onChange={(e) => setPredlog(e.target.value)} title="Kako bi se družina imenovala" placeholder="npr. Omara" className={POLJE} />
+          </label>
+        )}
         <label className="flex flex-col gap-1 text-xs font-semibold text-ink-600">
           Pojasnila za AI
           <textarea
@@ -602,7 +850,7 @@ function OcenaGeneriranja({ poraba }: { poraba: Poraba }) {
       <div className="flex items-start gap-2 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700">
         <UploadCloud className="mt-0.5 h-4 w-4 shrink-0 text-ink-500" aria-hidden />
         <span>
-          Generiranje bo <strong>lokalno</strong>: datoteke se naložijo, admin dobi obvestilo in video pripravi v VS Code. Generiranje prek API
+          Generiranje bo <strong>lokalno</strong>: datoteke se naložijo, vodja razvoja dobi obvestilo in video pripravi v VS Code. Generiranje prek API
           kreditov še ni vklopljeno.
         </span>
       </div>
@@ -621,7 +869,7 @@ function OcenaGeneriranja({ poraba }: { poraba: Poraba }) {
 // ---------------------------------------------------------------------
 
 /** Poraba API kreditov v tekočem obdobju - kot "Usage" v Claude Code (vrstica + obnova). */
-function PorabaKartica({ poraba, onShranjeno }: { poraba: Poraba; onShranjeno: () => Promise<void> }) {
+function PorabaKartica({ poraba, urejanje, onShranjeno }: { poraba: Poraba; urejanje: boolean; onShranjeno: () => Promise<void> }) {
   const notify = useToast();
   const [urejam, setUrejam] = useState(false);
   const [mesecni, setMesecni] = useState(String(poraba.proracun.mesecni_usd));
@@ -687,7 +935,7 @@ function PorabaKartica({ poraba, onShranjeno }: { poraba: Poraba; onShranjeno: (
         </div>
       </dl>
 
-      {urejam ? (
+      {!urejanje ? null : urejam ? (
         <form onSubmit={shrani} className="flex flex-wrap items-end gap-2">
           <label className="flex w-28 flex-col gap-1 text-xs font-semibold text-ink-600">
             Mesečno ($)

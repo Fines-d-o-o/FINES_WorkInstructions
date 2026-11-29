@@ -1,4 +1,4 @@
-// AI video creation - zahteve razvojnikov (Supabase: wi_ai_zahteve, wi_ai_zahteve_datoteke, bucket wi_ai_vhod)
+// AI generiranje videov - zahteve razvojnikov (Supabase: wi_ai_zahteve, wi_ai_zahteve_datoteke, bucket wi_ai_vhod)
 // in poraba API kreditov (wi_ai_poraba, wi_ai_nastavitve).
 import { useEffect, useState } from "react";
 import { db, fetchAll, napaka } from "./supabase";
@@ -28,6 +28,13 @@ export type Zahteva = {
   nacin: "lokalno" | "api";
   model_koda: string | null;
   opomba: string | null;
+  druzina_id: number | null;
+  /** Zahteva izven družine: kako bi družino poimenoval razvojnik. */
+  predlog_druzine: string | null;
+  /** 'celota' in / ali kode polizdelkov. */
+  videi: string[];
+  /** Posnetek potrjenih videov ob oddaji (nazivi, definicija). */
+  videi_podatki: { koda: string; naziv: string }[] | null;
   created_at: string;
   updated_at: string;
   datoteke: ZahtevaDatoteka[];
@@ -41,7 +48,7 @@ export async function naloziZahteve(): Promise<Zahteva[]> {
   const zahteve = await fetchAll<Omit<Zahteva, "datoteke">>((from, to) =>
     db()
       .from("wi_ai_zahteve")
-      .select("id, naziv, opis, status, oddal, nacin, model_koda, opomba, created_at, updated_at")
+      .select("id, naziv, opis, status, oddal, nacin, model_koda, opomba, druzina_id, predlog_druzine, videi, videi_podatki, created_at, updated_at")
       .eq("visible", true)
       .order("created_at", { ascending: false })
       .range(from, to),
@@ -58,11 +65,16 @@ const varnoIme = (ime: string) => ime.replace(/[^\w.\- ]/g, "_").slice(-120);
 export async function oddajZahtevo(
   naziv: string,
   opis: string,
+  druzina: { id: number; videi: string[] } | { predlog: string },
   datoteke: { vrsta: VrstaDatoteke; file: File }[],
   onNapredek?: (opravljeno: number, vse: number) => void,
 ): Promise<number> {
   const sb = db();
-  const { data, error } = await sb.from("wi_ai_zahteve").insert({ naziv, opis: opis || null }).select("id").single();
+  const { data, error } = await sb.from("wi_ai_zahteve").insert({
+    naziv,
+    opis: opis || null,
+    ...("id" in druzina ? { druzina_id: druzina.id, videi: druzina.videi } : { predlog_druzine: druzina.predlog || null }),
+  }).select("id").single();
   napaka(error);
   const id = (data as { id: number }).id;
   let n = 0;

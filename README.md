@@ -9,16 +9,16 @@ Navodila za delo v proizvodnji in montaži (Fines - Work Instructions). Next.js 
 
 ## Baza
 
-1. Supabase -> Authentication -> Users -> Add user: admin uporabnik (Auto Confirm). Gesla se ne pišejo v kodo ali git.
+1. Supabase -> Authentication -> Users -> Add user: uporabnik (Auto Confirm). Strani mu dodeliš v aplikaciji: Podatki -> Dostop uporabnikov. Gesla se ne pišejo v kodo ali git.
 2. Supabase -> SQL Editor: zaženi migracije po vrsti (`supabase/migrations/001_schema.sql`, `002_priprava.sql`, `003_koncna_slika.sql`, `004_ai_orodja.sql`, `005_ai_slika_modela.sql`; idempotentno).
-3. V aplikaciji: admin dostop (ikona ščita) -> Admin -> Nastavitve -> Uvoz šifer -> `sifre.xls`.
+3. V aplikaciji: Priprava navodil -> Nastavitve -> Uvoz šifer -> `sifre.xls`.
 
 Tabele: `wi_` (projekt), `ln_wi_` (povezovalne), `spl_identi` (šifrant artiklov, skupna tabela).
-Pisanje v `wi_` tabele in bucket `wi_slike` je dovoljeno samo uporabnikom iz tabele `wi_admini`.
+Pisanje v `wi_` tabele in bucket `wi_slike` preverja dostop do strani (`wi_ima_stran`, tabela `wi_uporabniki`, migracija 007).
 
 ## Struktura
 
 - `/` - skeniranje delovnega naloga ali identa (navodila se odprejo sama)
 - `/navodila/[id]` - prikaz navodila
 - `/proizvodnja/navodila` - pregled vseh navodil
-- `/admin/programi`, `/admin/povezave`, `/admin/nastavitve` - urejanje (samo admin)
+- `/admin/programi`, `/admin/povezave`, `/admin/nastavitve` - urejanje (uporabniki z dostopom do strani)

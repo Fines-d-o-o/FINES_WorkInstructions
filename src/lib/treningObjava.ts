@@ -2,14 +2,16 @@
 // Objavo naredi gumb "Objavi na produkcijo" na lokalnem strežniku.
 import { db, napaka } from "./supabase";
 import {
-  AI_JI,
+  CELOTA,
+  PRIVZETI_AI,
   kljucOcene,
-  type AiKoda,
+  type AiModel,
   type Datoteka,
   type Del,
   type Korak,
   type ModelInfo,
   type Ocena,
+  type Polizdelki,
   type Poskus,
   type PoskusMeta,
   type TreningIndeks,
@@ -27,10 +29,12 @@ type ModelVrstica = {
   opis: string | null;
   zahteva_id: number | null;
   slika: string | null;
+  podatki?: { ai?: string[]; videi?: string[] | null; polizdelki?: Polizdelki | null } | null;
   objavljeno_at: string | null;
 };
 type PoskusVrstica = {
   model_id: number;
+  del?: string;
   ai: string;
   poskus: string;
   meta: PoskusMeta | null;
@@ -56,19 +60,23 @@ export type ObjavljenTrening = {
 
 export async function naloziObjavljeno(): Promise<ObjavljenTrening> {
   const sb = db();
-  const [m, p, z] = await Promise.all([
-    sb.from("wi_ai_modeli").select("id, koda, naziv, opis, zahteva_id, slika, objavljeno_at").eq("visible", true).order("koda"),
+  // select(*): stran deluje tudi, dokler migracija 006 (del, podatki) še ni zagnana
+  const [m, p, z, n] = await Promise.all([
+    sb.from("wi_ai_modeli").select("*").eq("visible", true).order("koda"),
     sb
       .from("wi_ai_poskusi")
-      .select("model_id, ai, poskus, meta, deli, koraki, porocilo, spoznanja, video, video_velikost, predogled, ocena, updated_at")
+      .select("*")
       .eq("visible", true)
       .order("poskus"),
     sb.from("wi_ai_besedila").select("vsebina").eq("kljuc", "znanje").maybeSingle(),
+    sb.from("wi_ai_nastavitve").select("vrednost").eq("kljuc", "ai_modeli").maybeSingle(),
   ]);
   napaka(m.error);
   napaka(p.error);
   const modeliV = (m.data ?? []) as ModelVrstica[];
   const poskusiV = (p.data ?? []) as PoskusVrstica[];
+
+  const aiji = ((n.data as { vrednost: AiModel[] } | null)?.vrednost ?? PRIVZETI_AI) as AiModel[];
 
   const poti = [...modeliV.map((x) => x.slika), ...poskusiV.flatMap((x) => [x.video, x.predogled])].filter((x): x is string => !!x);
   const urlji: Record<string, string> = {};
@@ -79,16 +87,18 @@ export async function naloziObjavljeno(): Promise<ObjavljenTrening> {
   }
 
   const modeli: TreningModel[] = modeliV.map((mv) => {
-    const poskusi = Object.fromEntries(AI_JI.map((a) => [a.koda, [] as Poskus[]])) as Record<AiKoda, Poskus[]>;
+    const poskusi: TreningModel["poskusi"] = {};
     const ocene: Record<string, Ocena> = {};
     for (const x of poskusiV.filter((v) => v.model_id === mv.id)) {
-      const ai = AI_JI.find((a) => a.koda === x.ai)?.koda;
-      if (!ai) continue;
+      const ai = x.ai;
+      if (!aiji.some((a) => a.koda === ai)) continue;
+      const del = x.del ?? CELOTA;
+      const seznam: Poskus[] = ((poskusi[del] ??= {})[ai] ??= []);
       const datoteke: Datoteka[] = [
         x.video && { pot: x.video, ime: x.video.split("/").pop()!, velikost: x.video_velikost ?? 0, cas: x.updated_at },
         x.predogled && { pot: x.predogled, ime: x.predogled.split("/").pop()!, velikost: 0, cas: x.updated_at },
       ].filter((d): d is Datoteka => !!d);
-      poskusi[ai].push({
+      seznam.push({
         ai,
         poskus: x.poskus,
         meta: json(x.meta),
@@ -100,15 +110,16 @@ export async function naloziObjavljeno(): Promise<ObjavljenTrening> {
         predogled: x.predogled,
         datoteke,
       });
-      if (x.ocena) ocene[kljucOcene(ai, x.poskus)] = x.ocena;
+      if (x.ocena) ocene[kljucOcene(ai, x.poskus, del)] = x.ocena;
     }
-    const info: ModelInfo = { naziv: mv.naziv, opis: mv.opis ?? undefined, zahteva_id: mv.zahteva_id ?? undefined };
-    return { id: mv.koda, info: { podatki: info }, vhod: [], slika: mv.slika, poskusi, ocene };
+    const info: ModelInfo = { naziv: mv.naziv, opis: mv.opis ?? undefined, zahteva_id: mv.zahteva_id ?? undefined, videi: mv.podatki?.videi ?? undefined };
+    const uporabljeni = aiji.filter((a) => mv.podatki?.ai?.includes(a.koda) || Object.values(poskusi).some((po) => po[a.koda])).map((a) => a.koda);
+    return { id: mv.koda, info: { podatki: info }, vhod: [], slika: mv.slika, poskusi, ai: uporabljeni, polizdelki: json(mv.podatki?.polizdelki ?? null), ocene };
   });
 
   const objavljeno = modeliV.map((x) => x.objavljeno_at).filter((x): x is string => !!x).sort().pop() ?? null;
   return {
-    indeks: { omogoceno: true, vir: "objava", modeli, znanje: (z.data as { vsebina: string | null } | null)?.vsebina ?? null },
+    indeks: { omogoceno: true, vir: "objava", modeli, ai: aiji, znanje: (z.data as { vsebina: string | null } | null)?.vsebina ?? null },
     urlji,
     objavljeno,
   };

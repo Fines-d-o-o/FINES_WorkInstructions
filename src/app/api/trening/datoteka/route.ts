@@ -1,7 +1,7 @@
 import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { preveriAdmina, razlogIzklopa, varnaPot } from "@/lib/treningStreznik";
+import { beriAi, jeVarnoIme, preveriDostop, razlogIzklopa, varnaPot } from "@/lib/treningStreznik";
 
 const TIPI: Record<string, string> = {
   ".mp4": "video/mp4",
@@ -20,6 +20,19 @@ const TIPI: Record<string, string> = {
 };
 
 /**
+ * Samo sličica modela in izhodi poskusov znanih AI-jev (celota ali polizdelek).
+ * Brez "." in ".." v poti, da prek mape AI-ja ni mogoče priti do vhod/.
+ */
+async function dovoljena(pot: string): Promise<boolean> {
+  const d = pot.split("/");
+  if (d.some((x) => !x || x === "." || x === ".." || x.includes("\\"))) return false;
+  if (d[0] !== "modeli" || !jeVarnoIme(d[1] ?? "")) return false;
+  if (d.length === 3 && d[2] === "slika.png") return true;
+  const poskus = d[2] === "polizdelki" ? d.slice(4) : d.slice(2);
+  return poskus.length >= 3 && (await beriAi()).some((a) => a.koda === poskus[0]);
+}
+
+/**
  * GET ?pot=modeli/<model>/<ai>/<poskus>/<datoteka>&t=<žeton> (ali modeli/<model>/slika.png)
  * Vrne izhodno datoteko poskusa. Podpira Range (premikanje po videu).
  * Vhodnih CAD datotek ne vrača - te ostanejo samo na disku.
@@ -27,11 +40,11 @@ const TIPI: Record<string, string> = {
 export async function GET(req: Request) {
   const izklop = razlogIzklopa();
   if (izklop) return new Response(izklop, { status: 403 });
-  const ni = await preveriAdmina(req);
+  const ni = await preveriDostop(req);
   if (ni) return new Response(ni, { status: 401 });
 
   const pot = new URL(req.url).searchParams.get("pot") ?? "";
-  if (!/^modeli\/[^/]+\/((astra|fable)\/[^/]+\/.+|slika\.png)$/.test(pot)) return new Response("Neveljavna pot.", { status: 400 });
+  if (!(await dovoljena(pot))) return new Response("Neveljavna pot.", { status: 400 });
   const abs = varnaPot(pot);
   if (!abs) return new Response("Neveljavna pot.", { status: 400 });
 
