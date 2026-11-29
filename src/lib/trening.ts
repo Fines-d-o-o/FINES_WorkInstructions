@@ -97,6 +97,17 @@ export const mapaAi = (ai: AiKoda, del = CELOTA) => (del === CELOTA ? ai : `poli
 
 export type Datoteka = { pot: string; ime: string; velikost: number; cas: string };
 
+/** Navodila človeka za en prompt (modeli/<id>/prompti.json), ključ kot pri oceni. */
+export type PromptNavodila = { komentar: string; datum: string };
+
+/** Mapa prilog enega prompta, relativno na mapo modela. Ni v mapi poskusa - ta bi se štela kot že narejen poskus. */
+export const mapaPriloge = (ai: AiKoda, poskus: string, del = CELOTA) => `prompti/${del}/${ai}/${poskus}`;
+
+/** Dovoljene priloge prompta (brez SVG, ker bi se odprl kot stran aplikacije). */
+export const PRILOGE_KONCNICE = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf", ".txt", ".md", ".csv", ".xlsx", ".docx"];
+export const jePriloga = (ime: string) => PRILOGE_KONCNICE.some((k) => ime.toLowerCase().endsWith(k));
+export const jeSlika = (ime: string) => /\.(png|jpe?g|webp|gif)$/i.test(ime);
+
 /** meta.json poskusa (piše AI). Vsa polja so neobvezna - aplikacija pokaže, kar je. */
 export type PoskusMeta = {
   ai_model?: string;
@@ -173,7 +184,21 @@ export type TreningModel = {
   ai: AiKoda[];
   polizdelki: Json<Polizdelki>;
   ocene: Record<string, Ocena>;
+  /** Navodila promptov po ključu ocene. */
+  prompti: Json<Record<string, PromptNavodila>>;
+  /** Priloge vseh promptov; `ime` je <del>/<ai>/<poskus>/<datoteka>. */
+  priloge: Datoteka[];
 };
+
+/** Shranjena navodila enega prompta. */
+export const navodilaPrompta = (m: TreningModel, ai: AiKoda, poskus: string, del = CELOTA): string =>
+  (m.prompti && "podatki" in m.prompti ? m.prompti.podatki[kljucOcene(ai, poskus, del)]?.komentar : null) ?? "";
+
+/** Priloge enega prompta, `ime` je samo ime datoteke. */
+export function prilogePrompta(m: TreningModel, ai: AiKoda, poskus: string, del = CELOTA): Datoteka[] {
+  const mapa = `${del}/${ai}/${poskus}/`;
+  return m.priloge.filter((d) => d.ime.startsWith(mapa)).map((d) => ({ ...d, ime: d.ime.slice(mapa.length) }));
+}
 
 export type TreningIndeks =
   | {
@@ -285,8 +310,12 @@ export function privzetaIzbira(m: TreningModel, ai: AiModel[], prejsnji: { koda:
 export const vsiPoskusi = (m: TreningModel, ai: AiKoda) =>
   Object.entries(m.poskusi).flatMap(([del, po]) => (po[ai] ?? []).map((p) => ({ p, del, ocena: m.ocene[kljucOcene(ai, p.poskus, del)] as Ocena | undefined })));
 
-/** Zagonski prompt, ki ga prilepiš v chat AI-ja (enak za vse, razlikuje se samo koda). */
-export function zagonskiPrompt(ai: AiKoda, model: TreningModel, poskus: string, del = CELOTA): string {
+/**
+ * Zagonski prompt, ki ga prilepiš v chat AI-ja.
+ * `komentar` je trenutni vnos navodil prvega prompta; brez njega veljajo shranjena. Navodila in priloge
+ * prejšnjih promptov so tudi v naslednjih, ker se nov poskus lahko začne v novem chatu.
+ */
+export function zagonskiPrompt(ai: AiKoda, model: TreningModel, poskus: string, del = CELOTA, komentar?: string): string {
   const mapa = `trening/modeli/${model.id}`;
   const izhod = `${mapa}/${mapaAi(ai, del)}/${poskus}/`;
   const polizdelki = polizdelkiModela(model);
@@ -314,6 +343,20 @@ export function zagonskiPrompt(ai: AiKoda, model: TreningModel, poskus: string, 
       `Najprej preberi svoje prejšnje poskuse tega dela in mojo oceno v ocene.json (ključ ${kljucOcene(ai, "<poskus>", del)}). Za vsako pripombo ugotovi vzrok in poišči boljšo rešitev (orodje, postopek, kontrola), ne samo drugačno generiranje. Diagnozo zapiši na začetek porocilo.md.`,
       `Odprta vprašanja korakov (koraki.json prejšnjega poskusa) reši z mojimi odgovori v oceni in ZNANJE.md. Korak označi "potrjeno (vir)" samo, če sem vse njegove odprte stvari potrdil; česar nisem, ostane odprto.`,
     );
+  }
+  const navodila = (komentar ?? navodilaPrompta(model, ai, "01", del)).trim();
+  if (navodila) {
+    vrstice.push(
+      "",
+      poskus === "01" ? "Moja navodila za ta poskus:" : "Moja navodila iz prvega prompta (veljajo še naprej, razen kjer jih je ocena spremenila):",
+      navodila,
+    );
+  }
+  for (let i = 1; i <= Number(poskus); i++) {
+    const st = String(i).padStart(2, "0");
+    const priloge = prilogePrompta(model, ai, st, del);
+    if (!priloge.length) continue;
+    vrstice.push("", st === poskus ? "Priloge tega prompta (odpri in preglej vsako):" : `Priloge prompta ${st}:`, ...priloge.map((d) => `- trening/${d.pot}`));
   }
   return vrstice.join("\n");
 }

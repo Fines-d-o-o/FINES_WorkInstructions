@@ -2,10 +2,12 @@ import { CELOTA, KRITERIJI, kljucOcene, type Ocena } from "@/lib/trening";
 import {
   beriAi,
   beriIndeks,
+  dodajPriloge,
   dodajVhod,
   izFile,
   jeVarnoIme,
   objaviNaProdukcijo,
+  odstraniPrilogo,
   potrdiDruzino,
   preveriDostop,
   razlogIzklopa,
@@ -14,6 +16,7 @@ import {
   shraniAiModela,
   shraniOceno,
   shraniPolizdelke,
+  shraniPrompt,
   ustvariModel,
   uskladiZahtevo,
   ustvariSliko,
@@ -49,6 +52,8 @@ export async function GET(req: Request) {
  * POST JSON { akcija: "zahteva", id } - zahtevo AI generiranja videov prenese v nov model treninga.
  * POST multipart (akcija=vhod, id, datoteke) - doda STEP / kosovnico obstoječemu modelu.
  * POST JSON { akcija: "ai" | "ai-modela" | "polizdelki" | "potrdi", ... } - nastavitve, polizdelki, potrditev družine.
+ * POST multipart (akcija=priloge, id, del, ai, poskus, datoteke) - doda priloge prompta.
+ * POST JSON { akcija: "prompt" | "odstrani-prilogo", model, del, ai, poskus, ... } - navodila prompta.
  * POST JSON { akcija: "slika", model } - (ponovno) ustvari sličico modela iz STEP.
  */
 export async function POST(req: Request) {
@@ -67,6 +72,12 @@ export async function POST(req: Request) {
         await dodajVhod(id, await Promise.all(vhod.map(izFile)));
         return Response.json({ ok: true, slikaNapaka: vhod.some((d) => /\.(stp|step)$/i.test(d.name)) ? await ustvariSliko(id) : null });
       }
+      if (f.get("akcija") === "priloge") {
+        const niz = (k: string) => String(f.get(k) ?? "");
+        const nove = f.getAll("datoteke").filter((d): d is File => d instanceof File && d.size > 0);
+        await dodajPriloge({ model: id, del: niz("del"), ai: niz("ai"), poskus: niz("poskus") }, nove);
+        return Response.json({ ok: true });
+      }
       const naziv = String(f.get("naziv") ?? "").trim();
       if (!naziv) return napaka("Vpiši naziv modela.");
       const datoteke = f.getAll("datoteke").filter((d): d is File => d instanceof File && d.size > 0);
@@ -81,6 +92,8 @@ export async function POST(req: Request) {
     const b = (await req.json()) as { akcija?: string; model?: string; ai?: unknown; poskus?: string; ocena?: Ocena; id?: number; del?: string;
       polizdelki?: unknown;
       potrditev?: Potrditev;
+      komentar?: string;
+      ime?: string;
     };
     if (b.akcija === "objavi") return Response.json({ ok: true, ...(await objaviNaProdukcijo(zetonIz(req)!)) });
     if (b.akcija === "ai") {
@@ -93,6 +106,12 @@ export async function POST(req: Request) {
     }
     if (b.akcija === "polizdelki") {
       await shraniPolizdelke(b.model ?? "", b.polizdelki);
+      return Response.json({ ok: true });
+    }
+    if (b.akcija === "prompt" || b.akcija === "odstrani-prilogo") {
+      const k = { model: String(b.model ?? ""), del: String(b.del ?? CELOTA), ai: String(b.ai ?? ""), poskus: String(b.poskus ?? "") };
+      if (b.akcija === "prompt") await shraniPrompt(k, b.komentar);
+      else await odstraniPrilogo(k, String(b.ime ?? ""));
       return Response.json({ ok: true });
     }
     if (b.akcija === "potrdi") return Response.json({ ok: true, ...(await potrdiDruzino(zetonIz(req)!, b.potrditev!)) });

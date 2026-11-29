@@ -1,6 +1,7 @@
 import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { jePriloga } from "@/lib/trening";
 import { beriAi, jeVarnoIme, preveriDostop, razlogIzklopa, varnaPot } from "@/lib/treningStreznik";
 
 const TIPI: Record<string, string> = {
@@ -10,6 +11,8 @@ const TIPI: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".pdf": "application/pdf",
   ".svg": "image/svg+xml",
   ".json": "application/json; charset=utf-8",
   ".md": "text/plain; charset=utf-8",
@@ -20,7 +23,7 @@ const TIPI: Record<string, string> = {
 };
 
 /**
- * Samo sličica modela in izhodi poskusov znanih AI-jev (celota ali polizdelek).
+ * Samo sličica modela, priloge promptov in izhodi poskusov znanih AI-jev (celota ali polizdelek).
  * Brez "." in ".." v poti, da prek mape AI-ja ni mogoče priti do vhod/.
  */
 async function dovoljena(pot: string): Promise<boolean> {
@@ -28,6 +31,8 @@ async function dovoljena(pot: string): Promise<boolean> {
   if (d.some((x) => !x || x === "." || x === ".." || x.includes("\\"))) return false;
   if (d[0] !== "modeli" || !jeVarnoIme(d[1] ?? "")) return false;
   if (d.length === 3 && d[2] === "slika.png") return true;
+  // priloge promptov: modeli/<model>/prompti/<del>/<ai>/<poskus>/<datoteka>
+  if (d[2] === "prompti") return d.length === 7 && jePriloga(d[6]) && (await beriAi()).some((a) => a.koda === d[4]);
   const poskus = d[2] === "polizdelki" ? d.slice(4) : d.slice(2);
   return poskus.length >= 3 && (await beriAi()).some((a) => a.koda === poskus[0]);
 }

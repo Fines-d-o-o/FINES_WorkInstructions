@@ -114,7 +114,7 @@ export async function naloziObjavljeno(): Promise<ObjavljenTrening> {
     }
     const info: ModelInfo = { naziv: mv.naziv, opis: mv.opis ?? undefined, zahteva_id: mv.zahteva_id ?? undefined, videi: mv.podatki?.videi ?? undefined };
     const uporabljeni = aiji.filter((a) => mv.podatki?.ai?.includes(a.koda) || Object.values(poskusi).some((po) => po[a.koda])).map((a) => a.koda);
-    return { id: mv.koda, info: { podatki: info }, vhod: [], slika: mv.slika, poskusi, ai: uporabljeni, polizdelki: json(mv.podatki?.polizdelki ?? null), ocene };
+    return { id: mv.koda, info: { podatki: info }, vhod: [], slika: mv.slika, poskusi, ai: uporabljeni, polizdelki: json(mv.podatki?.polizdelki ?? null), ocene, prompti: null, priloge: [] };
   });
 
   const objavljeno = modeliV.map((x) => x.objavljeno_at).filter((x): x is string => !!x).sort().pop() ?? null;

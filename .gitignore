@@ -44,6 +44,7 @@ next-env.d.ts
 # AI trening: interni CAD podatki in velike datoteke ostanejo lokalno (glej trening/README.md)
 /trening/okolje/
 /trening/modeli/*/vhod/
+/trening/modeli/*/prompti/
 /trening/**/*.step
 /trening/**/*.stp
 /trening/**/*.STEP

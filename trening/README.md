@@ -16,7 +16,8 @@ API ključi niso potrebni: AI-ja delata v VS Code, aplikacija samo bere mapo z d
 ## Postopek
 
 1. **Dodaj model**: v aplikaciji klikni *Nov model* (naziv, opis, STEP datoteka). Druga možnost je ročno: ustvari `modeli/<id>/model.json` in STEP daj v `modeli/<id>/vhod/`.
-2. **Kopiraj prompt**: v aplikaciji na strani Astre klikni *Prompt 01* in ga prilepi v Codex, enako na strani Fable za Claude Code.
+2. **Dodaj navodila (neobvezno)**: v panelu AI-ja vpiši komentar za prvi prompt in dodaj priloge (slike, PDF ...). Priloge lahko dodaš tudi vsakemu naslednjemu promptu, komentar pa takrat vpišeš v oceno.
+   **Kopiraj prompt**: v aplikaciji na strani Astre klikni *Prompt 01* in ga prilepi v Codex, enako na strani Fable za Claude Code.
 3. Počakaj, da oba končata, nato v aplikaciji klikni **Osveži**.
 4. Primerjaj videa (*Predvajaj oba*), poročila, korake in dele. Vsak poskus oceni v zavihku **Ocena**.
 5. Za izboljšavo kopiraj *Prompt 02*. AI prebere svojo oceno in komentar, poišče vzrok težav in boljšo rešitev ter naredi nov poskus. Diagnozo zapiše na začetek poročila.
@@ -50,6 +51,8 @@ trening/
   modeli/<id>/
     model.json             naziv, opis
     vhod/                  STEP (kasneje BOM) - ni v gitu
+    prompti.json           tvoja navodila za prvi prompt (piše aplikacija)
+    prompti/<del>/<ai>/01/ ...  priloge posameznega prompta - niso v gitu
     ocene.json             tvoje ocene (piše aplikacija)
     polizdelki.json        definicija polizdelkov (piše aplikacija)
     <ai>/01/, 02/ ...      poskusi celotnega izdelka
@@ -58,7 +61,7 @@ trening/
 
 ## Git
 
-V git **ne gredo** (`.gitignore`): `vhod/`, `okolje/`, STEP, video, GLB/OBJ in Blender datoteke. To so interni konstrukcijski podatki, poleg tega so datoteke velike. V git gredo `meta.json`, `porocilo.md`, `deli.json`, `koraki.json`, skripte in ocene, tako da ostane zgodovina primerjav.
+V git **ne gredo** (`.gitignore`): `vhod/`, `prompti/` (priloge), `okolje/`, STEP, video, GLB/OBJ in Blender datoteke. To so interni konstrukcijski podatki, poleg tega so datoteke velike. V git gredo `meta.json`, `porocilo.md`, `deli.json`, `koraki.json`, skripte in ocene, tako da ostane zgodovina primerjav.
 
 ## Varnost
 

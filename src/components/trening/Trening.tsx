@@ -464,6 +464,7 @@ export function Trening() {
                             naslednji={naslednjiPoskus(poskusiZa(model, a.koda, del))}
                             ocena={ocenaZa(model.ocene, a.koda, izbran(a.koda), del)}
                             onShraniOceno={(o) => oceni(a.koda, o)}
+                            onSpremenjeno={nalozi}
                             url={url.f}
                             samoBranje={!lokalno}
                             videoRef={(el) => {

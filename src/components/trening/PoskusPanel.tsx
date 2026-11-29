@@ -8,7 +8,9 @@ import {
   korakPotrjen,
   napredekKorakov,
   opisOdstotka,
+  navodilaPrompta,
   povprecje,
+  prilogePrompta,
   zagonskiPrompt,
   type AiModel,
   type Del,
@@ -22,10 +24,13 @@ import { SortTh, useRazvrscanje } from "@/components/ui/Tabela";
 import { FilterIzbira } from "@/components/ui/Filtri";
 import { ErrorText, WarningText } from "@/components/ui/Notice";
 import { NapredekTrak } from "@/components/ui/Napredek";
+import { shraniPrompt } from "@/lib/treningApi";
+import { useNeshranjeno } from "@/lib/neshranjeno";
 import { useToast } from "@/components/ui/Toast";
 import { Zavihki } from "@/components/ui/Zavihki";
 import { AiLogo } from "./AiLogo";
 import { Porocilo, Spoznanja } from "./Porocilo";
+import { PrilogeSeznam, PromptNavodila } from "./PromptNavodila";
 import { OcenaObrazec } from "./OcenaObrazec";
 import { OcenaVideoOkno } from "./OcenaVideoOkno";
 import { STATUS, casGeneracije, datumCas, napakaJson, podatki, trajanje, velikost } from "./oblika";
@@ -44,6 +49,7 @@ export function PoskusPanel({
   naslednji,
   ocena,
   onShraniOceno,
+  onSpremenjeno,
   url,
   samoBranje = false,
   videoRef,
@@ -61,6 +67,8 @@ export function PoskusPanel({
   naslednji: string;
   ocena: Ocena | undefined;
   onShraniOceno: (o: Ocena) => Promise<void>;
+  /** Navodila ali priloge prompta so se spremenile - znova preberi model. */
+  onSpremenjeno: () => Promise<void>;
   /** URL datoteke poskusa (lokalni API ali podpisan URL iz Supabase). */
   url: (pot: string) => string;
   /** Produkcija: samo pregled (brez prompta in ocenjevanja). */
@@ -80,9 +88,39 @@ export function PoskusPanel({
   }
   const info = ai;
 
+  // komentar ima samo prvi prompt; naslednji dobijo komentar iz ocene prejšnjega poskusa
+  const kljuc = { model: model.id, del, ai: ai.koda, poskus: naslednji };
+  const prvi = naslednji === "01";
+  const shranjen = navodilaPrompta(model, ai.koda, naslednji, del);
+  const [komentar, setKomentar] = useState(shranjen);
+  const [nalagam, setNalagam] = useState(false);
+  const [shranjujem, setShranjujem] = useState(false);
+  const spremenjeno = !samoBranje && prvi && komentar.trim() !== shranjen;
+  useNeshranjeno(spremenjeno);
+  const prejsnji = izbran && { komentar: navodilaPrompta(model, ai.koda, izbran.poskus, del), priloge: prilogePrompta(model, ai.koda, izbran.poskus, del) };
+
   async function kopirajPrompt() {
-    await navigator.clipboard.writeText(zagonskiPrompt(ai.koda, model, naslednji, del));
-    notify("success", `Prompt za ${info.naziv}, poskus ${naslednji} je kopiran.`);
+    try {
+      if (spremenjeno) await shraniPrompt(kljuc, komentar);
+      await navigator.clipboard.writeText(zagonskiPrompt(ai.koda, model, naslednji, del, prvi ? komentar : undefined));
+      notify("success", `Prompt za ${info.naziv}, poskus ${naslednji} je kopiran.`);
+    } catch (e) {
+      notify("error", (e as Error).message);
+    }
+    if (spremenjeno) await onSpremenjeno();
+  }
+
+  async function shraniNavodila() {
+    setShranjujem(true);
+    try {
+      await shraniPrompt(kljuc, komentar);
+      notify("success", "Navodila za prompt so shranjena.");
+      await onSpremenjeno();
+    } catch (e) {
+      notify("error", (e as Error).message);
+    } finally {
+      setShranjujem(false);
+    }
   }
 
   const meta = izbran ? podatki(izbran.meta) : null;
@@ -112,17 +150,35 @@ export function PoskusPanel({
           />
         )}
         {!samoBranje && (
-        <Button icon={ClipboardCopy} hint={`Kopiraj prompt za poskus ${naslednji}`} onClick={kopirajPrompt}>
+        <Button icon={ClipboardCopy} hint={`Kopiraj prompt za poskus ${naslednji}`} onClick={kopirajPrompt} disabled={nalagam || shranjujem}>
           Prompt {naslednji}
         </Button>
         )}
       </div>
 
+      {napakaJson(model.prompti) && <ErrorText>prompti.json: {napakaJson(model.prompti)}</ErrorText>}
+      {!samoBranje && (
+        <PromptNavodila
+          kljuc={kljuc}
+          komentar={prvi ? komentar : null}
+          onKomentar={setKomentar}
+          spremenjeno={spremenjeno}
+          shranjujem={shranjujem}
+          onShrani={shraniNavodila}
+          onPreklici={() => setKomentar(shranjen)}
+          priloge={prilogePrompta(model, ai.koda, naslednji, del)}
+          nalagam={nalagam}
+          onNalagam={setNalagam}
+          url={url}
+          onSpremenjeno={onSpremenjeno}
+        />
+      )}
+
       {!izbran ? (
         <div className="rounded-lg border border-dashed border-ink-300 bg-ink-50 p-6 text-center text-sm text-ink-600">
           <p className="font-semibold text-ink-800">Še ni poskusa.</p>
           <p className="mt-1">
-            Kopiraj prompt in ga prilepi v {info.orodje}. Izhodi se pojavijo tukaj po kliku Osveži.
+            Po želji dodaj navodila in priloge, nato kopiraj prompt in ga prilepi v {info.orodje}. Izhodi se pojavijo tukaj po kliku Osveži.
           </p>
         </div>
       ) : (
@@ -178,6 +234,17 @@ export function PoskusPanel({
                 Oceni ob videu
               </Button>
             </div>
+          )}
+
+          {prejsnji && (prejsnji.komentar || prejsnji.priloge.length > 0) && (
+            <details className="rounded-lg border border-ink-200 p-3 text-sm">
+              <summary className="cursor-pointer font-semibold text-ink-800" title="Pokaži navodila in priloge tega prompta">
+                Navodila prompta {izbran.poskus}
+                {prejsnji.priloge.length > 0 && ` (priloge: ${prejsnji.priloge.length})`}
+              </summary>
+              {prejsnji.komentar && <p className="mt-2 whitespace-pre-wrap text-ink-700 [overflow-wrap:anywhere]">{prejsnji.komentar}</p>}
+              <PrilogeSeznam priloge={prejsnji.priloge} url={url} />
+            </details>
           )}
 
           <div className="grid grid-cols-3 gap-2 text-center">

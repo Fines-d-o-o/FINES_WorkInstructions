@@ -9,6 +9,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    verzija: "7.05",
+    datum: "29. 11. 2026",
+    spremembe: [
+      "AI trening: pred prvim promptom (celota ali polizdelek) lahko vpišeš navodila; vključijo se v prompt in veljajo tudi v naslednjih poskusih.",
+      "Vsakemu promptu lahko dodaš priloge (slike, PDF, Excel, Word, besedilo; tudi sliko iz odložišča). Navodila in priloge ostanejo vidni pri poskusu.",
+      "Opozorilo o neshranjenih spremembah deluje pravilno tudi pri več obrazcih na isti strani.",
+    ],
+  },
+  {
     verzija: "7.04",
     datum: "29. 11. 2026",
     spremembe: [

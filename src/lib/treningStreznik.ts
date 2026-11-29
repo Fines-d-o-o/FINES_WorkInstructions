@@ -12,12 +12,15 @@ import {
   type ModelInfo,
   type Ocena,
   type Polizdelki,
+  type PromptNavodila,
   type Poskus,
   type TreningIndeks,
   type TreningModel,
   kljucOcene,
   MIN_OCENA,
   mapaAi,
+  mapaPriloge,
+  jePriloga,
   opisOcene,
   prenizka,
   polizdelkiModela,
@@ -192,7 +195,7 @@ async function beriPoskus(ai: AiKoda, mapa: string, poskus: string): Promise<Pos
 
 const AI_JSON = path.join(KOREN, "ai.json");
 /** Imena map v modelu, ki ne smejo biti koda AI-ja. */
-const REZERVIRANO = new Set(["vhod", "polizdelki", CELOTA]);
+const REZERVIRANO = new Set(["vhod", "polizdelki", "prompti", CELOTA]);
 
 export const jeKodaAi = (v: unknown): v is AiKoda => typeof v === "string" && jeVarnoIme(v) && !REZERVIRANO.has(v);
 
@@ -244,6 +247,8 @@ async function beriModel(id: string, aiji: AiModel[]): Promise<TreningModel> {
     ai: ai.length ? ai : aiji.filter((a) => a.aktiven && a.privzet).map((a) => a.koda),
     polizdelki,
     ocene: ocene && "podatki" in ocene ? ocene.podatki : {},
+    prompti: await beriJson<Record<string, PromptNavodila>>(path.join(m, "prompti.json")),
+    priloge: await datoteke(path.join(m, "prompti"), 5000),
   };
 }
 
@@ -425,6 +430,60 @@ async function osveziZnanje() {
     novo = cad >= 0 ? `${besedilo.slice(0, cad + 1)}${blok}\n\n${besedilo.slice(cad + 1)}` : `${besedilo.trimEnd()}\n\n${blok}\n`;
   }
   if (novo !== besedilo) await fs.writeFile(p, novo, "utf8");
+}
+
+// ---------- navodila promptov (prompti.json, prompti/<del>/<ai>/<poskus>/) ----------
+
+export type KljucPrompta = { model: string; del: string; ai: string; poskus: string };
+
+/** Preveri ključ; spreminja se lahko samo prompt, iz katerega poskus še ni nastal. */
+async function preveriPrompt({ model, del, ai, poskus }: KljucPrompta) {
+  const m = await mapaModela(model);
+  if (!jeVarnoIme(del) || !/^\d{2,3}$/.test(poskus) || !(await beriAi()).some((a) => a.koda === ai)) throw new Error("Neveljaven del / AI / poskus.");
+  if (await obstaja(path.join(m, mapaAi(ai, del), poskus))) throw new Error(`Poskus ${poskus} je že začet - klikni Osveži.`);
+  return m;
+}
+
+export async function shraniPrompt(k: KljucPrompta, komentar: unknown) {
+  const p = path.join(await preveriPrompt(k), "prompti.json");
+  const obstojece = await beriJson<Record<string, PromptNavodila>>(p);
+  if (obstojece && "napaka" in obstojece) throw new Error(`prompti.json: ${obstojece.napaka}`);
+  const besedilo = String(komentar ?? "").trim();
+  if (besedilo.length > 10_000) throw new Error("Navodila so predolga (največ 10.000 znakov).");
+  await zapisiJson(p, { ...obstojece?.podatki, [kljucOcene(k.ai, k.poskus, k.del)]: { komentar: besedilo, datum: new Date().toISOString() } });
+}
+
+const MAX_PRILOGA = 20 * 1024 ** 2;
+
+/** Doda priloge prompta; datoteka z enakim imenom dobi pripono -2, -3 ... */
+export async function dodajPriloge(k: KljucPrompta, files: File[]) {
+  const m = await preveriPrompt(k);
+  if (!files.length) throw new Error("Ni datotek (ali so prazne).");
+  for (const f of files) {
+    if (!jePriloga(f.name)) throw new Error(`${f.name}: vrsta datoteke ni dovoljena (slike, PDF, besedilo, Excel, Word).`);
+    if (f.size > MAX_PRILOGA) throw new Error(`${f.name}: datoteka je večja od 20 MB.`);
+  }
+  const mapa = path.join(m, mapaPriloge(k.ai, k.poskus, k.del));
+  await fs.mkdir(mapa, { recursive: true });
+  for (const f of files) {
+    const kon = path.extname(f.name).toLowerCase();
+    const ime = vKodo(path.basename(f.name, path.extname(f.name))) || "priloga";
+    const { podatki } = await izFile(f);
+    for (let i = 1; ; i++) {
+      try {
+        await fs.writeFile(path.join(mapa, `${ime}${i > 1 ? `-${i}` : ""}${kon}`), podatki, { flag: "wx" });
+        break;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      }
+    }
+  }
+}
+
+export async function odstraniPrilogo(k: KljucPrompta, ime: string) {
+  const m = await preveriPrompt(k);
+  if (!/^[a-z0-9][a-z0-9.-]*$/.test(ime) || !jePriloga(ime)) throw new Error("Neveljavna priloga.");
+  await fs.rm(path.join(m, mapaPriloge(k.ai, k.poskus, k.del), ime), { force: true });
 }
 
 export async function izFile(f: File): Promise<VhodnaDatoteka> {

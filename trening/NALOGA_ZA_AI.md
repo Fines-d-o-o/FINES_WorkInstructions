@@ -16,6 +16,7 @@ Pred začetkom preberi:
 1. `trening/ZNANJE.md` - potrjena spoznanja in pravila iz prejšnjih poskusov (obeh AI-jev). Ta pravila veljajo in imajo prednost pred predlogi v tej nalogi.
 2. `data/AI_proizvodna_video_navodila_zacetni_kontekst.txt` - ozadje projekta.
 3. `trening/modeli/<model>/model.json` - opis modela.
+4. Navodila človeka in **vse priloge**, če jih zagonski prompt navaja (`trening/modeli/<model>/prompti/...`). Vsako dejansko odpri. Kar je v navodilih izrecno določeno, je odgovor človeka in velja kot vir za `potrjeno (prompt <ai>/<poskus>)`. Priloge, ki je ne moreš odpreti, navedi v `tezave`.
 
 ---
 
@@ -35,7 +36,7 @@ Cilj ni en lep video, ampak **postopek, ki zanesljivo deluje na pravih CAD podat
 ## 1. Pravila igrišča (obvezno)
 
 1. **Pišeš samo v svojo mapo poskusa:** mapo iz zagonskega prompta (glej zgoraj).
-   - Ne spreminjaj `vhod/`, `model.json`, `polizdelki.json`, `ocene.json`, `trening/ZNANJE.md` (predloge daj v svoj `spoznanja.md`), mape drugega AI-ja ali kode aplikacije (`src/`, `supabase/`, `package.json` ...).
+   - Ne spreminjaj `vhod/`, `model.json`, `polizdelki.json`, `ocene.json`, `prompti.json`, `prompti/`, `trening/ZNANJE.md` (predloge daj v svoj `spoznanja.md`), mape drugega AI-ja ali kode aplikacije (`src/`, `supabase/`, `package.json` ...).
    - Orodja in virtualna okolja (Python venv, prenesen Blender ...) daj v `trening/okolje/<ai>/`. Ta mapa ni v gitu in jo lahko uporabiš v vseh svojih poskusih.
 2. **Ne beri map drugega AI-ja.** Primerjava mora biti neodvisna. Svoje prejšnje poskuse (npr. `01`, ko delaš `02`) in ocene v `ocene.json` lahko bereš.
 3. **Zaupnost:** STEP model in izpeljani podatki so interni konstrukcijski podatki. Ničesar ne pošiljaj zunanjim storitvam (spletni pretvorniki, API-ji, upload). Vse obdelaj lokalno. Prenos odprtokodnih orodij in paketov (pip, Blender, FreeCAD) je dovoljen.

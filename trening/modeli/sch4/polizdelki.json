@@ -1,0 +1,633 @@
+{
+  "potrjeno": {
+    "datum": "2026-11-29T19:32:51.049Z",
+    "step": "MLU126015400.stp|17103865|2026-11-29T19:31:42.933Z",
+    "kosovnica": "kosovnica-vitrina SCH4.xlsx|23524|2026-11-29T19:31:42.924Z"
+  },
+  "polizdelki": [
+    {
+      "koda": "polizdelek-1",
+      "naziv": "Stikalna (upravljalna) plošča",
+      "opis": "Stikalna plošča na sprednjem delu. Vsebuje ploščo, sponke, ožičenje, magnete. Stikalno se z vso opremo privijači na sprednji del vitrine.",
+      "visible": true,
+      "elementi": [
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699",
+          "sifra": "19699",
+          "proiz": "099-10412",
+          "oznaka": "MLU126016500",
+          "naziv": "Plošča elektro in upravljalna - sestav S",
+          "klasifikat": "99",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/19700",
+          "sifra": "19700",
+          "proiz": "097-10661",
+          "oznaka": "MLU126016400",
+          "naziv": "Plošča elektro in upravljalna - zvarjene",
+          "klasifikat": "97",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/19700/19701",
+          "sifra": "19701",
+          "proiz": "096-11194",
+          "oznaka": "MTC326046401",
+          "naziv": "Plošča upravljalna SCH 4,8",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/19700/16370",
+          "sifra": "16370",
+          "proiz": "096-10281",
+          "oznaka": "MTC321018701",
+          "naziv": "Letev DIN elektro komponent l=80",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/19700/16662",
+          "sifra": "16662",
+          "proiz": "096-10316",
+          "oznaka": "MTC322081902",
+          "naziv": "Nosilec magnetov vrat",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/14533",
+          "sifra": "14533",
+          "proiz": "024-10010",
+          "oznaka": "",
+          "naziv": "Odbojnik gumijasti fi9 - debeline 2,5mm",
+          "klasifikat": "24",
+          "kolicina": 4
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/10252",
+          "sifra": "10252",
+          "proiz": "012-05092",
+          "oznaka": "",
+          "naziv": "Sponka priključna WDU 4 1X2P BEŽ",
+          "klasifikat": "12",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/10253",
+          "sifra": "10253",
+          "proiz": "012-06130",
+          "oznaka": "",
+          "naziv": "Sponka priključna WDU 4 BL 1X2P MODRA",
+          "klasifikat": "12",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/10254",
+          "sifra": "10254",
+          "proiz": "012-06131",
+          "oznaka": "",
+          "naziv": "Sponka priključna WPE 4 2PE OZEMLJ.RU/ZE",
+          "klasifikat": "12",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/10255",
+          "sifra": "10255",
+          "proiz": "012-06132",
+          "oznaka": "",
+          "naziv": "Sponka priključna WSI 4 1X2P za varovalk",
+          "klasifikat": "12",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/10264",
+          "sifra": "10264",
+          "proiz": "012-10003",
+          "oznaka": "",
+          "naziv": "Sponka priključna 2-polna",
+          "klasifikat": "12",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/13126",
+          "sifra": "13126",
+          "proiz": "007-10023",
+          "oznaka": "",
+          "naziv": "Preklopnik - rele DRM 270730LT",
+          "klasifikat": "7",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/13127",
+          "sifra": "13127",
+          "proiz": "007-10024",
+          "oznaka": "",
+          "naziv": "Preklopnik - podnožje SCM_2CO_ECO",
+          "klasifikat": "7",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/14178",
+          "sifra": "14178",
+          "proiz": "009-10011",
+          "oznaka": "",
+          "naziv": "Transformator, napajalnik MW HDR-15-12",
+          "klasifikat": "9",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/14549",
+          "sifra": "14549",
+          "proiz": "023-10026",
+          "oznaka": "",
+          "naziv": "Magnet fi32 M6",
+          "klasifikat": "23",
+          "kolicina": 2
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/19593",
+          "sifra": "19593",
+          "proiz": "021-10071",
+          "oznaka": "",
+          "naziv": "Čelna folija SCH-4,8 D2",
+          "klasifikat": "21",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759",
+          "sifra": "16759",
+          "proiz": "099-10156",
+          "oznaka": "",
+          "naziv": "Ožičenje SCH660",
+          "klasifikat": "99",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/14966",
+          "sifra": "14966",
+          "proiz": "062-10048",
+          "oznaka": "",
+          "naziv": "Vodnik H07V-K 1,5mm2 RJAVA",
+          "klasifikat": "62",
+          "kolicina": 1.1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/14959",
+          "sifra": "14959",
+          "proiz": "062-10043",
+          "oznaka": "",
+          "naziv": "Vodnik H05V-K 0,75mm2 ČRNA",
+          "klasifikat": "62",
+          "kolicina": 2
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/14960",
+          "sifra": "14960",
+          "proiz": "062-10044",
+          "oznaka": "",
+          "naziv": "Vodnik H05V-K 0,75mm2 RDEČA",
+          "klasifikat": "62",
+          "kolicina": 2
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/14974",
+          "sifra": "14974",
+          "proiz": "062-10056",
+          "oznaka": "",
+          "naziv": "Vodnik H07V-K 2,5mm2 RU/ZE",
+          "klasifikat": "62",
+          "kolicina": 0.3
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/14970",
+          "sifra": "14970",
+          "proiz": "062-10052",
+          "oznaka": "",
+          "naziv": "Vodnik H07V-K 2,5mm2 MODRA",
+          "klasifikat": "62",
+          "kolicina": 0.7
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/14971",
+          "sifra": "14971",
+          "proiz": "062-10053",
+          "oznaka": "",
+          "naziv": "Vodnik H07V-K 2,5mm2 RJAVA",
+          "klasifikat": "62",
+          "kolicina": 1.6
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/14968",
+          "sifra": "14968",
+          "proiz": "062-10050",
+          "oznaka": "",
+          "naziv": "Vodnik H07V-K 1,5mm2 RDEČA",
+          "klasifikat": "62",
+          "kolicina": 1.7
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/14973",
+          "sifra": "14973",
+          "proiz": "062-10055",
+          "oznaka": "",
+          "naziv": "Vodnik H07V-K 2,5mm2 RDEČA",
+          "klasifikat": "62",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/14965",
+          "sifra": "14965",
+          "proiz": "062-10047",
+          "oznaka": "",
+          "naziv": "Vodnik H07V-K 1,5mm2 MODRA",
+          "klasifikat": "62",
+          "kolicina": 1.3
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/10887",
+          "sifra": "10887",
+          "proiz": "061-10001",
+          "oznaka": "",
+          "naziv": "Kontakt očesni neizo. 1,5-2,5mm2 M4",
+          "klasifikat": "61",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/10906",
+          "sifra": "10906",
+          "proiz": "061-10020",
+          "oznaka": "",
+          "naziv": "Votlica izol. 2,5mm2 x 8 modra",
+          "klasifikat": "61",
+          "kolicina": 6
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/10909",
+          "sifra": "10909",
+          "proiz": "061-10023",
+          "oznaka": "",
+          "naziv": "Votlica izol. 2 x 2,5mm2 x 12 modra",
+          "klasifikat": "61",
+          "kolicina": 5
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/10893",
+          "sifra": "10893",
+          "proiz": "061-10007",
+          "oznaka": "",
+          "naziv": "Kontakt natični izo. 0,25-1,5 rdeči RKF-",
+          "klasifikat": "61",
+          "kolicina": 8
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/10904",
+          "sifra": "10904",
+          "proiz": "061-10018",
+          "oznaka": "",
+          "naziv": "Votlica izol. 1,5mm2 x 8 rdeča",
+          "klasifikat": "61",
+          "kolicina": 3
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/10902",
+          "sifra": "10902",
+          "proiz": "061-10016",
+          "oznaka": "",
+          "naziv": "Votlica izol. 0.75mm2 x 8 bela",
+          "klasifikat": "61",
+          "kolicina": 5
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19699/16759/10908",
+          "sifra": "10908",
+          "proiz": "061-10022",
+          "oznaka": "",
+          "naziv": "Votlica izol. 2 x 1,5mm2x8 rdeča",
+          "klasifikat": "61",
+          "kolicina": 6
+        },
+        {
+          "vir": "step",
+          "pot": "step:MTC321003500",
+          "sifra": "",
+          "proiz": "",
+          "oznaka": "MTC321003500",
+          "naziv": "Krmilnik Evco",
+          "klasifikat": "",
+          "kolicina": 1
+        },
+        {
+          "vir": "step",
+          "pot": "step:MTC326049401",
+          "sifra": "",
+          "proiz": "",
+          "oznaka": "MTC326049401",
+          "naziv": "Šablona upravljalne plošče SCH-4",
+          "klasifikat": "",
+          "kolicina": 1
+        },
+        {
+          "vir": "step",
+          "pot": "step:MTC321030902",
+          "sifra": "",
+          "proiz": "",
+          "oznaka": "MTC321030902",
+          "naziv": "šablona za tečaje in magnet",
+          "klasifikat": "",
+          "kolicina": 2
+        }
+      ]
+    },
+    {
+      "koda": "polizdelek-2",
+      "naziv": "Led svetilo",
+      "opis": "Led svetilo z led trakom, alu profilom in kovinskim ogrodjem.",
+      "visible": true,
+      "elementi": [
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19739",
+          "sifra": "19739",
+          "proiz": "099-10416",
+          "oznaka": "MLU126023100",
+          "naziv": "Nosilec LED svetil levi - sestav SCH 4",
+          "klasifikat": "99",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19739/16345",
+          "sifra": "16345",
+          "proiz": "015-10020",
+          "oznaka": "",
+          "naziv": "Svetilo LED trak VT-3528/toplo bela - 12",
+          "klasifikat": "15",
+          "kolicina": 0.43
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19739/19741",
+          "sifra": "19741",
+          "proiz": "097-10673",
+          "oznaka": "MLU126023000",
+          "naziv": "Nosilec LED svetil vitrine levi - zvarje",
+          "klasifikat": "97",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19739/19741/10883",
+          "sifra": "10883",
+          "proiz": "060-10132",
+          "oznaka": "",
+          "naziv": "Matica razporna šestroba M4 A2 NMRHO (IR",
+          "klasifikat": "60",
+          "kolicina": 2
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19739/19741/19742",
+          "sifra": "19742",
+          "proiz": "096-11209",
+          "oznaka": "MTC326045701",
+          "naziv": "Nosilec LED svetil levi SCH 4",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19739/19749",
+          "sifra": "19749",
+          "proiz": "096-11212",
+          "oznaka": "MTC326045900",
+          "naziv": "Profil ALU LED svetil SCH 4",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19739/19749/16346",
+          "sifra": "16346",
+          "proiz": "015-10021",
+          "oznaka": "",
+          "naziv": "Profil ALU za LED trak vgradni VT-8106/2",
+          "klasifikat": "15",
+          "kolicina": 0.43
+        }
+      ]
+    },
+    {
+      "koda": "polizdelek-3",
+      "naziv": "Vrata vitrine",
+      "opis": "Vrata s steklom, tečaji, prekrivi",
+      "visible": true,
+      "elementi": [
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745",
+          "sifra": "19745",
+          "proiz": "099-10418",
+          "oznaka": "MLU126015700",
+          "naziv": "Vrata leva - sestav SCH 4",
+          "klasifikat": "99",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16739",
+          "sifra": "16739",
+          "proiz": "097-10152",
+          "oznaka": "MTC323009400",
+          "naziv": "Ročaj vrat levi - barvanje SCH660, 4 UP1",
+          "klasifikat": "97",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16739/16724",
+          "sifra": "16724",
+          "proiz": "096-10329",
+          "oznaka": "MTC323009400",
+          "naziv": "Ročaj vrat levi SCH660, 4",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/19570",
+          "sifra": "19570",
+          "proiz": "027-10106",
+          "oznaka": "MTC326045100",
+          "naziv": "Steklo vrat levo 700x347x4",
+          "klasifikat": "27",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16723",
+          "sifra": "16723",
+          "proiz": "097-10149",
+          "oznaka": "MLU122030203",
+          "naziv": "Nosilec vrat levi - zvarjenec SCH660",
+          "klasifikat": "97",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16723/16363",
+          "sifra": "16363",
+          "proiz": "096-10274",
+          "oznaka": "MTC322007000",
+          "naziv": "Nosilec stekla vitrine SCH660",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16723/16742",
+          "sifra": "16742",
+          "proiz": "097-10155",
+          "oznaka": "MLU122029902",
+          "naziv": "Tečaj vrat vitrine - zvarjenec",
+          "klasifikat": "97",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16723/16742/11191",
+          "sifra": "11191",
+          "proiz": "098-6902017",
+          "oznaka": "MTC325098500",
+          "naziv": "Os tecaja vrat z luknjo fi10x20, AISI 30",
+          "klasifikat": "98",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16723/16742/16364",
+          "sifra": "16364",
+          "proiz": "096-10275",
+          "oznaka": "MTC321019201",
+          "naziv": "Nosilec tečaja vrat SCH660",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16723/16743",
+          "sifra": "16743",
+          "proiz": "097-10156",
+          "oznaka": "MLU122030002",
+          "naziv": "Tečaj vrat vitrine zrcalni - zvarjenec",
+          "klasifikat": "97",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16723/16743/11191",
+          "sifra": "11191",
+          "proiz": "098-6902017",
+          "oznaka": "MTC325098500",
+          "naziv": "Os tecaja vrat z luknjo fi10x20, AISI 30",
+          "klasifikat": "98",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19745/16723/16743/16364",
+          "sifra": "16364",
+          "proiz": "096-10275",
+          "oznaka": "MTC321019201",
+          "naziv": "Nosilec tečaja vrat SCH660",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "step",
+          "pot": "step:MTC326045200",
+          "sifra": "",
+          "proiz": "",
+          "oznaka": "MTC326045200",
+          "naziv": "Steklo vrat 646x485x4",
+          "klasifikat": "",
+          "kolicina": 1
+        },
+        {
+          "vir": "step",
+          "pot": "step:MLU126015800",
+          "sifra": "",
+          "proiz": "027-10069",
+          "oznaka": "MLU126015800",
+          "naziv": "Levi sestav steklenih vrat vitrine",
+          "klasifikat": "",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19730/16663",
+          "sifra": "16663",
+          "proiz": "097-10134",
+          "oznaka": "MLU122028802",
+          "naziv": "Tečaj vitrine - zvarjenec SCH",
+          "klasifikat": "97",
+          "kolicina": 2
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19730/16663/16371",
+          "sifra": "16371",
+          "proiz": "096-10282",
+          "oznaka": "MTC321019101",
+          "naziv": "Nosilec tečaja komore SCH660",
+          "klasifikat": "96",
+          "kolicina": 1
+        },
+        {
+          "vir": "kosovnica",
+          "pot": "19571/19568/19730/16663/11192",
+          "sifra": "11192",
+          "proiz": "098-6902018",
+          "oznaka": "MTC325098600",
+          "naziv": "Os tecaja vrat fi10x30, AISI 304",
+          "klasifikat": "98",
+          "kolicina": 1
+        }
+      ]
+    }
+  ]
+}

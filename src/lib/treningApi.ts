@@ -2,7 +2,7 @@
 import { db } from "./supabase";
 import type { AiKoda, AiModel, Ocena, Polizdelki, TreningIndeks } from "./trening";
 import type { Sestava } from "./sestava";
-import type { Potrditev } from "./treningStreznik";
+import type { KljucPrompta, Potrditev } from "./treningStreznik";
 
 export async function zeton(): Promise<string> {
   const { data } = await db().auth.getSession();
@@ -64,6 +64,22 @@ export async function dodajVhod(model: string, datoteke: File[]) {
   for (const d of datoteke) f.append("datoteke", d);
   const r = await fetch("/api/trening", { method: "POST", headers: { Authorization: `Bearer ${await zeton()}` }, body: f });
   await odgovor(r);
+}
+
+/** Navodila prvega prompta. */
+export const shraniPrompt = (k: KljucPrompta, komentar: string) => akcija({ akcija: "prompt", ...k, komentar });
+export const odstraniPrilogo = (k: KljucPrompta, ime: string) => akcija({ akcija: "odstrani-prilogo", ...k, ime });
+
+/** Doda slike in datoteke k promptu. */
+export async function dodajPriloge(k: KljucPrompta, datoteke: File[]) {
+  const f = new FormData();
+  f.set("akcija", "priloge");
+  f.set("id", k.model);
+  f.set("del", k.del);
+  f.set("ai", k.ai);
+  f.set("poskus", k.poskus);
+  for (const d of datoteke) f.append("datoteke", d);
+  await odgovor(await fetch("/api/trening", { method: "POST", headers: { Authorization: `Bearer ${await zeton()}` }, body: f }));
 }
 
 /** STEP drevo in kosovnica modela. */
