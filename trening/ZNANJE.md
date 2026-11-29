@@ -22,7 +22,7 @@ Oznake: **PRAVILO** = obvezno upoštevaj · **DEJSTVO** = preverjeno · **DOMNEV
 
 Pri drugi različici iste družine so šifre drugačne: ustrezen sklop poišči po nazivu, klasifikatu in mestu v kosovnici. Če ni enoličen, ga označi kot `ni znano / zahteva potrditev`.
 
-### SCH4 (`modeli/sch4/polizdelki.json`)
+### Vitrina SCH 4 (`modeli/sch4/polizdelki.json`)
 
 - PRAVILO: Število videov: 4 - celoten izdelek in polizdelke Stikalna (upravljalna) plošča, Led svetilo, Vrata vitrine. (vir: definicija polizdelkov)
 - PRAVILO: Polizdelek **Stikalna (upravljalna) plošča** (36 elementov): Plošča elektro in upravljalna - sestav S (099-10412, MLU126016500); Krmilnik Evco (MTC321003500); Šablona upravljalne plošče SCH-4 (MTC326049401); šablona za tečaje in magnet (MTC321030902). Stikalna plošča na sprednjem delu. Vsebuje ploščo, sponke, ožičenje, magnete. Stikalno se z vso opremo privijači na sprednji del vitrine.

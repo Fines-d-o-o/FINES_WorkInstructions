@@ -18,6 +18,8 @@ import {
   type TreningModel,
   kljucOcene,
   MIN_OCENA,
+  MAX_NAZIV,
+  MAX_OPIS,
   mapaAi,
   mapaPriloge,
   jePriloga,
@@ -341,6 +343,20 @@ export async function shraniAiModela(id: string, ai: unknown) {
   const info = await beriJson<ModelInfo>(p);
   if (info && "napaka" in info) throw new Error(`model.json: ${info.napaka}`);
   await zapisiJson(p, { ...(info?.podatki ?? {}), ai: izbrani });
+}
+
+/** Naziv in opis modela; ime mape (ID) se ne spreminja. Naziv je tudi v bloku polizdelkov v ZNANJE.md. */
+export async function shraniPodatkeModela(id: string, vnos: { naziv?: unknown; opis?: unknown }) {
+  const p = path.join(await mapaModela(id), "model.json");
+  const naziv = String(vnos.naziv ?? "").trim();
+  const opis = String(vnos.opis ?? "").trim();
+  if (!naziv) throw new Error("Vpiši naziv modela.");
+  if (naziv.length > MAX_NAZIV) throw new Error(`Naziv je predolg (največ ${MAX_NAZIV} znakov).`);
+  if (opis.length > MAX_OPIS) throw new Error("Opis je predolg (največ 10.000 znakov).");
+  const info = await beriJson<ModelInfo>(p);
+  if (info && "napaka" in info) throw new Error(`model.json: ${info.napaka}`);
+  await zapisiJson(p, { ...(info?.podatki ?? {}), naziv, opis });
+  await osveziZnanje();
 }
 
 /** STEP drevo in kosovnica modela (samo imena in količine, brez geometrije). */

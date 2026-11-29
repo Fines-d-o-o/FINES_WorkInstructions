@@ -157,6 +157,10 @@ export type Poskus = {
   datoteke: Datoteka[];
 };
 
+/** Omejitvi naziva in opisa modela (urejanje). */
+export const MAX_NAZIV = 120;
+export const MAX_OPIS = 10_000;
+
 export type ModelInfo = {
   naziv?: string;
   opis?: string;

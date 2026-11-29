@@ -9,6 +9,11 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    verzija: "7.06",
+    datum: "29. 11. 2026",
+    spremembe: ["AI trening: gumb Uredi ob nazivu modela spremeni naziv in opis. Mapa modela, poskusi in ocene ostanejo nespremenjeni."],
+  },
+  {
     verzija: "7.05",
     datum: "29. 11. 2026",
     spremembe: [

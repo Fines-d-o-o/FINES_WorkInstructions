@@ -90,6 +90,8 @@ export async function naloziSestavo(model: string): Promise<Sestava> {
 
 export const shraniAi = (ai: AiModel[]) => akcija({ akcija: "ai", ai });
 export const shraniAiModela = (model: string, ai: AiKoda[]) => akcija({ akcija: "ai-modela", model, ai });
+/** Naziv in opis modela (mapa ostane ista). */
+export const shraniPodatkeModela = (model: string, naziv: string, opis: string) => akcija({ akcija: "uredi-model", model, naziv, opis });
 export const shraniPolizdelke = (model: string, polizdelki: Polizdelki) => akcija({ akcija: "polizdelki", model, polizdelki });
 /** Objavi model in odklene družino za generiranje. */
 export const potrdiDruzino = (potrditev: Potrditev) => akcija<{ druzina: string; videov: number }>({ akcija: "potrdi", potrditev });

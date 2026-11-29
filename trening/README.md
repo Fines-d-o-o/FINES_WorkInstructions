@@ -49,7 +49,7 @@ trening/
   ZNANJE.md                potrjena pravila in spoznanja (bereta oba, ureja človek)
   okolje/<ai>/             orodja in venv posameznega AI-ja (ni v gitu)
   modeli/<id>/
-    model.json             naziv, opis
+    model.json             naziv, opis (gumb Uredi; ime mape ostane isto)
     vhod/                  STEP (kasneje BOM) - ni v gitu
     prompti.json           tvoja navodila za prvi prompt (piše aplikacija)
     prompti/<del>/<ai>/01/ ...  priloge posameznega prompta - niso v gitu

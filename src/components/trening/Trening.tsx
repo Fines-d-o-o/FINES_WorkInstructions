@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { BadgeCheck, BookOpen, Bot, Boxes, ChevronDown, CloudUpload, FileBox, FolderOpen, Image as ImageIcon, LayoutList, Lock, Pause, Play, Plus, Puzzle, RefreshCw, Settings, Sparkles } from "lucide-react";
+import { BadgeCheck, BookOpen, Bot, Boxes, ChevronDown, CloudUpload, FileBox, FolderOpen, Image as ImageIcon, LayoutList, Lock, Pause, Pencil, Play, Plus, Puzzle, RefreshCw, Settings, Sparkles } from "lucide-react";
 import { CELOTA, naslednjiPoskus, oceneVideov, opisOcene, prenizka, privzetaIzbira, poskusiZa, videiModela, vsiPoskusi, type AiKoda, type Ocena, type TreningIndeks } from "@/lib/trening";
 import { naloziIndeks, objaviTrening, shraniOceno, urlDatoteke, ustvariSliko } from "@/lib/treningApi";
 import { naloziObjavljeno, zadnjaObjava } from "@/lib/treningObjava";
@@ -14,6 +14,7 @@ import { Zavihki } from "@/components/ui/Zavihki";
 import { useToast } from "@/components/ui/Toast";
 import { lahkoZapustim } from "@/lib/neshranjeno";
 import { NovModelOkno } from "./NovModelOkno";
+import { UrediModelOkno } from "./UrediModelOkno";
 import { AiModelaOkno, NastavitveAiOkno } from "./NastavitveAi";
 import { PolizdelkiUrejevalnik } from "./PolizdelkiUrejevalnik";
 import { Porocilo } from "./Porocilo";
@@ -60,7 +61,7 @@ export function Trening() {
   const [delModela, setDelModela] = useState<Record<string, string>>({});
   const [druzine, setDruzine] = useState<Druzina[] | null>(null);
   const [druzineNapaka, setDruzineNapaka] = useState<string | null>(null);
-  const [okno, setOkno] = useState<"nastavitve" | "ai" | "potrdi" | "odkleni" | null>(null);
+  const [okno, setOkno] = useState<"nastavitve" | "ai" | "uredi" | "potrdi" | "odkleni" | null>(null);
   // model, ki mu je vodja v tej seji odklenil potrditev kljub nizki oceni
   const [odklenjen, setOdklenjen] = useState<string | null>(null);
   const videi = useRef<Partial<Record<AiKoda, HTMLVideoElement | null>>>({});
@@ -388,7 +389,14 @@ export function Trening() {
                   )}
                 </div>
                 <div className="min-w-[min(100%,18rem)] flex-1">
-                  <h2 className="text-lg font-bold text-ink-900">{info?.naziv ?? model.id}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="min-w-0 text-lg font-bold text-ink-900 [overflow-wrap:anywhere]">{info?.naziv ?? model.id}</h2>
+                    {lokalno && (
+                      <Button variant="neutral" icon={Pencil} hint="Uredi naziv in opis modela" onClick={() => lahkoZapustim() && setOkno("uredi")} disabled={!!napakaJson(model.info)}>
+                        Uredi
+                      </Button>
+                    )}
+                  </div>
                   <p className="font-mono text-xs text-ink-400" title="Mapa modela v projektu">
                     trening/modeli/{model.id}/
                     {info?.zahteva_id ? ` · zahteva #${info.zahteva_id}` : ""}
@@ -516,6 +524,19 @@ export function Trening() {
           onShranjeno={async () => {
             setOkno(null);
             notify("success", "AI-ji modela so shranjeni.");
+            await nalozi();
+          }}
+        />
+      )}
+      {okno === "uredi" && model && (
+        <UrediModelOkno
+          modelId={model.id}
+          naziv={info?.naziv ?? model.id}
+          opis={info?.opis ?? ""}
+          onClose={() => setOkno(null)}
+          onShranjeno={async () => {
+            setOkno(null);
+            notify("success", "Naziv in opis modela sta shranjena.");
             await nalozi();
           }}
         />

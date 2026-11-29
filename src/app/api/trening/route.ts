@@ -15,6 +15,7 @@ import {
   shraniAi,
   shraniAiModela,
   shraniOceno,
+  shraniPodatkeModela,
   shraniPolizdelke,
   shraniPrompt,
   ustvariModel,
@@ -52,6 +53,7 @@ export async function GET(req: Request) {
  * POST JSON { akcija: "zahteva", id } - zahtevo AI generiranja videov prenese v nov model treninga.
  * POST multipart (akcija=vhod, id, datoteke) - doda STEP / kosovnico obstoječemu modelu.
  * POST JSON { akcija: "ai" | "ai-modela" | "polizdelki" | "potrdi", ... } - nastavitve, polizdelki, potrditev družine.
+ * POST JSON { akcija: "uredi-model", model, naziv, opis } - naziv in opis modela (mapa ostane ista).
  * POST multipart (akcija=priloge, id, del, ai, poskus, datoteke) - doda priloge prompta.
  * POST JSON { akcija: "prompt" | "odstrani-prilogo", model, del, ai, poskus, ... } - navodila prompta.
  * POST JSON { akcija: "slika", model } - (ponovno) ustvari sličico modela iz STEP.
@@ -94,6 +96,8 @@ export async function POST(req: Request) {
       potrditev?: Potrditev;
       komentar?: string;
       ime?: string;
+      naziv?: unknown;
+      opis?: unknown;
     };
     if (b.akcija === "objavi") return Response.json({ ok: true, ...(await objaviNaProdukcijo(zetonIz(req)!)) });
     if (b.akcija === "ai") {
@@ -102,6 +106,10 @@ export async function POST(req: Request) {
     }
     if (b.akcija === "ai-modela") {
       await shraniAiModela(b.model ?? "", b.ai);
+      return Response.json({ ok: true });
+    }
+    if (b.akcija === "uredi-model") {
+      await shraniPodatkeModela(b.model ?? "", b);
       return Response.json({ ok: true });
     }
     if (b.akcija === "polizdelki") {

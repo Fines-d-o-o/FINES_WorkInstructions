@@ -10,7 +10,7 @@ import { ErrorText } from "@/components/ui/Notice";
 import { IzbiraAi } from "./NastavitveAi";
 import { velikost } from "./oblika";
 
-const POLJE =
+export const POLJE =
   "h-10 w-full rounded-lg border border-ink-200 px-3 text-sm font-normal focus:border-fines-500 focus:outline-none focus:ring-2 focus:ring-fines-100";
 
 /** Nov model za trening: mapa trening/modeli/<id>/ z model.json, STEP datoteke gredo v vhod/. */
