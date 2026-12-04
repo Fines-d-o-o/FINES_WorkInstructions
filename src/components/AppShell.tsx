@@ -8,19 +8,20 @@ import { ChevronDown, ChevronLeft, Home, Info, Lock, LogOut, Menu, X } from "luc
 import { aktivnaPostavka, findNav, parentHref, stranZaDostop, type NavGroup, type NavItem, type NavSekcija } from "@/lib/nav";
 import { Dostop, DostopContext, POLN_DOSTOP, NAVODILA_HREF, TRENING_HREF, naloziMojDostop, useDostop } from "@/lib/dostop";
 import { lahkoZapustim } from "@/lib/neshranjeno";
-import { odjava, useSeja } from "@/lib/auth";
+import { odjava, useObnovaGesla, useSeja } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
 import { APP_VERSION, CHANGELOG } from "@/lib/changelog";
 import { Button, IconButton } from "./ui/Button";
 import { Modal } from "./ui/Modal";
 import { Loading } from "./ui/Notice";
-import { NiDostopaAplikacije, Prijava } from "./Prijava";
+import { NiDostopaAplikacije, NovoGeslo, Prijava } from "./Prijava";
 import { ToastProvider } from "./ui/Toast";
 import { useStevecZahtev } from "@/lib/aiZahteve";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const seja = useSeja();
-
+  // prihod s povezave za novo geslo: seja že obstaja, a najprej mora vpisati novo geslo
+  const obnovaGesla = useObnovaGesla();
   const uid = seja?.user.id ?? null;
   const email = seja?.user.email;
   // Dostop velja za uporabnika, za katerega je naložen
@@ -40,6 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Brez prijave aplikacija pokaže samo prijavno okno (podatke ščiti tudi RLS v bazi).
   if (supabaseConfigured && seja === undefined) return <Loading />;
+  if (supabaseConfigured && seja && obnovaGesla.obnova) return <NovoGeslo onKoncano={obnovaGesla.koncaj} />;
   if (supabaseConfigured && !seja) return <Prijava />;
   const zame = nalozen?.uid === uid ? nalozen : null;
   const dostop = supabaseConfigured ? zame?.dostop : POLN_DOSTOP;

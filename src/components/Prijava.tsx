@@ -1,123 +1,229 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Image from "next/image";
-import { Eye, EyeOff, LogIn, LogOut } from "lucide-react";
-import { odjava, prijava } from "@/lib/auth";
+import { ArrowLeft, ArrowRight, KeyRound, LogIn, LogOut, Mail } from "lucide-react";
+import { nastaviNovoGeslo, napakaPovezave, obstajaRacun, odjava, posljiPovezavoZaGeslo, prijava } from "@/lib/auth";
+import { APP_VERSION } from "@/lib/changelog";
+import { PrijavaGeslo, PrijavaIdentiteta, PrijavaOkvir, PrijavaPolje } from "./PrijavaOkvir";
 import { Button } from "./ui/Button";
-import { ErrorText } from "./ui/Notice";
+import { ErrorText, SuccessText } from "./ui/Notice";
 
-const POLJE =
-  "h-10 w-full rounded-lg border border-ink-200 px-3 text-sm focus:border-fines-500 focus:outline-none focus:ring-2 focus:ring-fines-100";
+const APLIKACIJA = "wi";
+const NAJMANJ_ZNAKOV = 8;
 
 /**
  * Prijavljen uporabnik brez aplikacije v FinOS (ali napaka pri preverjanju): samo to okno z Izhodom - brez glave,
  * menija in strani, ne glede na dostope znotraj aplikacije.
  */
 export function NiDostopaAplikacije({ email, napaka }: { email?: string; napaka?: string }) {
-  const [odjavljam, setOdjavljam] = useState(false);
+  const [delam, setDelam] = useState(false);
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center border-t-4 border-fines-500 bg-ink-50 px-4">
-      <div className="fp-card flex w-full max-w-sm flex-col gap-4 p-6">
-        <Image src="/fines-logo.png" alt="FINES d.o.o. logotip" width={136} height={36} priority className="self-center" />
-        <div className="text-center">
-          <h1 className="text-xl font-bold text-ink-900">{napaka ? "Dostopa ni mogoče preveriti" : "Ni dostopa do aplikacije"}</h1>
-          <p className="text-sm text-ink-500">Fines - Work Instructions</p>
-        </div>
-        {napaka ? (
-          <ErrorText>{napaka}. Osveži stran ali se odjavi.</ErrorText>
-        ) : (
-          <p className="text-center text-sm text-ink-600">
-            Uporabnik <strong className="text-ink-800">{email}</strong> nima dostopa do aplikacije Delovna navodila. Obrni se na administratorja, da ti
-            dostop vklopi v FinOS.
-          </p>
-        )}
-        <Button
-          hint="Odjavi se iz aplikacije"
-          variant="primary"
-          icon={LogOut}
-          disabled={odjavljam}
-          className="w-full"
-          onClick={async () => {
-            setOdjavljam(true);
-            await odjava();
-          }}
-        >
-          Izhod
-        </Button>
-      </div>
-    </div>
+    <PrijavaOkvir
+      aplikacija={APLIKACIJA}
+      verzija={APP_VERSION}
+      naslov={napaka ? "Dostopa ni mogoče preveriti" : "Ni dostopa do aplikacije"}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setDelam(true);
+        await odjava();
+      }}
+    >
+      {napaka ? (
+        <ErrorText>{napaka}. Osveži stran ali se odjavi.</ErrorText>
+      ) : (
+        <p className="text-center text-sm text-ink-600">
+          Uporabnik <strong className="text-ink-800">{email}</strong> nima dostopa do aplikacije Work Instructions. Obrni se na administratorja, da ti dostop
+          vklopi v FinOS.
+        </p>
+      )}
+      <Button type="submit" hint="Odjavi se iz aplikacije" variant="primary" icon={LogOut} size="lg" disabled={delam} className="w-full">
+        Izhod
+      </Button>
+    </PrijavaOkvir>
   );
 }
 
-/** Prijavno okno - aplikacija brez prijave ne pokaže ničesar drugega. */
+/**
+ * Prijavno okno v dveh korakih (standard »Prijava in dostop«): 1. e-mail → Naprej (preveri, ali račun obstaja),
+ * 2. samo geslo (e-mail zgoraj z »Zamenjaj«) in »Pozabljeno geslo« za vpisani e-mail.
+ */
 export function Prijava() {
+  const [korak, setKorak] = useState<"email" | "geslo" | "pozabljeno">("email");
   const [email, setEmail] = useState("");
   const [geslo, setGeslo] = useState("");
-  const [pokaziGeslo, setPokaziGeslo] = useState(false);
-  const [napaka, setNapaka] = useState<string | null>(null);
-  const [prijavljam, setPrijavljam] = useState(false);
+  // potekla / neveljavna povezava iz e-maila se pokaže takoj ob odprtju
+  const [napaka, setNapaka] = useState<string | null>(() => napakaPovezave());
+  const [poslano, setPoslano] = useState(false);
+  const [delam, setDelam] = useState(false);
 
-  async function potrdi(e: FormEvent) {
+  function pojdi(nov: "email" | "geslo" | "pozabljeno") {
+    setKorak(nov);
+    setNapaka(null);
+    setPoslano(false);
+    if (nov === "email") setGeslo("");
+  }
+
+  async function potrdiEmail(e: FormEvent) {
     e.preventDefault();
     setNapaka(null);
-    setPrijavljam(true);
+    setDelam(true);
+    const obstaja = await obstajaRacun(email);
+    setDelam(false);
+    if (obstaja === false) return setNapaka("Uporabnik s tem e-mailom ne obstaja. Preveri vpis ali se obrni na administratorja.");
+    pojdi("geslo");
+  }
+
+  async function potrdiPrijavo(e: FormEvent) {
+    e.preventDefault();
+    setNapaka(null);
+    setDelam(true);
     try {
       await prijava(email, geslo);
     } catch (err) {
       setNapaka((err as Error).message);
-      setPrijavljam(false);
+      setDelam(false);
     }
   }
 
-  return (
-    <div className="flex min-h-dvh flex-col items-center justify-center border-t-4 border-fines-500 bg-ink-50 px-4">
-      <form onSubmit={potrdi} className="fp-card flex w-full max-w-sm flex-col gap-4 p-6">
-        <Image src="/fines-logo.png" alt="FINES d.o.o. logotip" width={136} height={36} priority className="self-center" />
-        <div className="text-center">
-          <h1 className="text-xl font-bold text-ink-900">Prijava</h1>
-          <p className="text-sm text-ink-500">Fines - Work Instructions</p>
-        </div>
-        <label className="flex flex-col gap-1 text-sm font-semibold text-ink-700">
-          E-mail
-          <input
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            title="Vpiši e-mail uporabnika"
-            className={POLJE}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold text-ink-700">
-          Geslo
-          <div className="relative">
-            <input
-              type={pokaziGeslo ? "text" : "password"}
-              autoComplete="current-password"
-              required
-              value={geslo}
-              onChange={(e) => setGeslo(e.target.value)}
-              title="Vpiši geslo"
-              className={`${POLJE} pr-10`}
-            />
-            <button
-              type="button"
-              title={pokaziGeslo ? "Skrij geslo" : "Pokaži geslo"}
-              aria-label={pokaziGeslo ? "Skrij geslo" : "Pokaži geslo"}
-              onClick={() => setPokaziGeslo(!pokaziGeslo)}
-              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-ink-500 hover:text-fines-500"
-            >
-              {pokaziGeslo ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
-            </button>
-          </div>
-        </label>
+  async function potrdiPozabljeno(e: FormEvent) {
+    e.preventDefault();
+    setNapaka(null);
+    setDelam(true);
+    try {
+      await posljiPovezavoZaGeslo(email);
+      setPoslano(true);
+    } catch (err) {
+      setNapaka((err as Error).message);
+    } finally {
+      setDelam(false);
+    }
+  }
+
+  const identiteta = <PrijavaIdentiteta vrednost={email.trim()} onZamenjaj={() => pojdi("email")} />;
+
+  if (korak === "pozabljeno")
+    return (
+      <PrijavaOkvir aplikacija={APLIKACIJA} verzija={APP_VERSION} naslov="Pozabljeno geslo" onSubmit={potrdiPozabljeno}>
+        {identiteta}
+        <p className="text-sm text-ink-600">Na ta e-mail ti bomo poslali povezavo, s katero nastaviš novo geslo.</p>
+        {poslano && <SuccessText>Povezava je poslana. Preveri pošto (tudi neželeno); če e-maila ne dobiš, se obrni na administratorja.</SuccessText>}
         {napaka && <ErrorText>{napaka}</ErrorText>}
-        <Button type="submit" hint="Prijavi se v aplikacijo" icon={LogIn} size="lg" disabled={prijavljam}>
-          {prijavljam ? "Prijavljam ..." : "Prijava"}
+        <Button type="submit" variant="sync" hint="Pošlji e-mail s povezavo za novo geslo" icon={Mail} size="lg" disabled={delam}>
+          {delam ? "Pošiljam ..." : poslano ? "Pošlji znova" : "Pošlji povezavo"}
         </Button>
-      </form>
-    </div>
+        <Button type="button" variant="neutral" hint="Nazaj na vpis gesla" icon={ArrowLeft} onClick={() => pojdi("geslo")}>
+          Nazaj na prijavo
+        </Button>
+      </PrijavaOkvir>
+    );
+
+  if (korak === "geslo")
+    return (
+      <PrijavaOkvir aplikacija={APLIKACIJA} verzija={APP_VERSION} naslov="Vpiši geslo" onSubmit={potrdiPrijavo}>
+        {identiteta}
+        <div className="fp-prijava-korak">
+          <PrijavaGeslo
+            oznaka="Geslo"
+            autoComplete="current-password"
+            autoFocus
+            required
+            value={geslo}
+            onChange={(e) => setGeslo(e.target.value)}
+            title="Vpiši geslo"
+          />
+        </div>
+        {napaka && <ErrorText>{napaka}</ErrorText>}
+        <Button type="submit" hint="Prijavi se v aplikacijo" icon={LogIn} size="lg" disabled={delam}>
+          {delam ? "Prijavljam ..." : "Prijava"}
+        </Button>
+        <Button type="button" variant="neutral" hint="Pošlji si povezavo za novo geslo" icon={KeyRound} onClick={() => pojdi("pozabljeno")}>
+          Pozabljeno geslo
+        </Button>
+      </PrijavaOkvir>
+    );
+
+  return (
+    <PrijavaOkvir aplikacija={APLIKACIJA} verzija={APP_VERSION} naslov="Prijava" onSubmit={potrdiEmail}>
+      <PrijavaPolje
+        oznaka="E-mail"
+        type="email"
+        autoComplete="username"
+        autoCapitalize="none"
+        autoFocus
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        title="Vpiši e-mail uporabnika"
+      />
+      {napaka && <ErrorText>{napaka}</ErrorText>}
+      <Button type="submit" hint="Naprej na vpis gesla" icon={ArrowRight} size="lg" disabled={delam}>
+        {delam ? "Preverjam ..." : "Naprej"}
+      </Button>
+    </PrijavaOkvir>
+  );
+}
+
+/**
+ * Okno za novo geslo - pokaže se, ko uporabnik pride s povezave iz e-maila (seja že obstaja).
+ * Po shranjevanju gre uporabnik naravnost v aplikacijo; "Prekliči" ga odjavi.
+ */
+export function NovoGeslo({ onKoncano }: { onKoncano: () => void }) {
+  const [geslo, setGeslo] = useState("");
+  const [ponovi, setPonovi] = useState("");
+  const [pokazi, setPokazi] = useState(false);
+  const [napaka, setNapaka] = useState<string | null>(null);
+  const [delam, setDelam] = useState(false);
+
+  async function potrdi(e: FormEvent) {
+    e.preventDefault();
+    setNapaka(null);
+    if (geslo.length < NAJMANJ_ZNAKOV) return setNapaka(`Geslo mora imeti vsaj ${NAJMANJ_ZNAKOV} znakov.`);
+    if (geslo !== ponovi) return setNapaka("Gesli se ne ujemata.");
+    setDelam(true);
+    try {
+      await nastaviNovoGeslo(geslo);
+      onKoncano();
+    } catch (err) {
+      setNapaka((err as Error).message);
+      setDelam(false);
+    }
+  }
+
+  async function preklici() {
+    await odjava();
+    onKoncano();
+  }
+
+  return (
+    <PrijavaOkvir aplikacija={APLIKACIJA} verzija={APP_VERSION} naslov="Novo geslo" onSubmit={potrdi}>
+      <p className="text-sm text-ink-600">Vpiši novo geslo (vsaj {NAJMANJ_ZNAKOV} znakov). Velja za vse Fines aplikacije.</p>
+      <PrijavaGeslo
+        oznaka="Novo geslo"
+        autoComplete="new-password"
+        required
+        value={geslo}
+        onChange={(e) => setGeslo(e.target.value)}
+        title="Vpiši novo geslo"
+        pokazi={pokazi}
+        setPokazi={setPokazi}
+      />
+      <PrijavaGeslo
+        oznaka="Ponovi geslo"
+        autoComplete="new-password"
+        required
+        value={ponovi}
+        onChange={(e) => setPonovi(e.target.value)}
+        title="Še enkrat vpiši novo geslo"
+        pokazi={pokazi}
+        setPokazi={setPokazi}
+      />
+      {napaka && <ErrorText>{napaka}</ErrorText>}
+      <Button type="submit" variant="success" hint="Shrani novo geslo in nadaljuj" icon={KeyRound} size="lg" disabled={delam}>
+        {delam ? "Shranjujem ..." : "Shrani geslo"}
+      </Button>
+      <Button type="button" variant="neutral" hint="Prekliči in se vrni na prijavo" icon={ArrowLeft} onClick={preklici} disabled={delam}>
+        Prekliči
+      </Button>
+    </PrijavaOkvir>
   );
 }
