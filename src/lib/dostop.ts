@@ -49,9 +49,19 @@ export const useDostop = () => useContext(DostopContext);
 /** Funkcije v bazi še ni (migracija 007 ni zagnana). */
 export const niFunkcije = (e: { code?: string } | null) => e?.code === "PGRST202" || e?.code === "42883";
 
-/** Dostop prijavljenega (ob tem zabeleži obisk). Pred migracijo 007 velja stari seznam adminov, ostali vidijo Navodila. */
-export async function naloziMojDostop(email: string | undefined): Promise<Dostop> {
+/** Koda aplikacije v FinOS (fos_aplikacije). */
+export const APLIKACIJA = "wi";
+
+/**
+ * Dostop prijavljenega (ob tem zabeleži obisk). Najprej FinOS: brez vklopljene aplikacije (zaposleni -> Dostopi ali
+ * servisni račun) = null, ne glede na dostope v aplikaciji; napaka = brez dostopa. Pred migracijo 007 velja stari
+ * seznam adminov, ostali vidijo Navodila.
+ */
+export async function naloziMojDostop(email: string | undefined): Promise<Dostop | null> {
   const sb = getSupabase();
+  const apl = await sb.rpc("fos_ima_aplikacijo", { p_koda: APLIKACIJA });
+  if (apl.error) throw new Error(apl.error.message);
+  if (apl.data !== true) return null;
   const { data, error } = await sb.rpc("wi_moj_dostop");
   if (!error) {
     const u = data as Uporabnik;

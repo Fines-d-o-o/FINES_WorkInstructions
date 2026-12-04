@@ -13,8 +13,8 @@ import { supabaseConfigured } from "@/lib/supabase";
 import { APP_VERSION, CHANGELOG } from "@/lib/changelog";
 import { Button, IconButton } from "./ui/Button";
 import { Modal } from "./ui/Modal";
-import { ErrorText, Loading } from "./ui/Notice";
-import { Prijava } from "./Prijava";
+import { Loading } from "./ui/Notice";
+import { NiDostopaAplikacije, Prijava } from "./Prijava";
 import { ToastProvider } from "./ui/Toast";
 import { useStevecZahtev } from "@/lib/aiZahteve";
 
@@ -24,7 +24,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const uid = seja?.user.id ?? null;
   const email = seja?.user.email;
   // Dostop velja za uporabnika, za katerega je naložen
-  const [nalozen, setNalozen] = useState<{ uid: string; dostop?: Dostop; napaka?: string } | null>(null);
+  // dostop null = FinOS uporabniku ne dovoli aplikacije (vidi samo okno "Ni dostopa do aplikacije")
+  const [nalozen, setNalozen] = useState<{ uid: string; dostop?: Dostop | null; napaka?: string } | null>(null);
   useEffect(() => {
     if (!supabaseConfigured || !uid) return;
     let preklic = false;
@@ -42,12 +43,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (supabaseConfigured && !seja) return <Prijava />;
   const zame = nalozen?.uid === uid ? nalozen : null;
   const dostop = supabaseConfigured ? zame?.dostop : POLN_DOSTOP;
-  if (zame?.napaka)
-    return (
-      <div className="p-4">
-        <ErrorText>Napaka pri preverjanju dostopa: {zame.napaka}. Osveži stran.</ErrorText>
-      </div>
-    );
+  // FinOS odloči najprej: brez aplikacije (ali napaka pri preverjanju) samo okno z Izhodom
+  if (zame?.napaka) return <NiDostopaAplikacije napaka={`Napaka pri preverjanju dostopa: ${zame.napaka}`} />;
+  if (dostop === null) return <NiDostopaAplikacije email={email} />;
   if (!dostop) return <Loading />;
 
   return (

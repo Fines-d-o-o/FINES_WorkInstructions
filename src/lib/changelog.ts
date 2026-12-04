@@ -9,6 +9,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    verzija: "7.07",
+    datum: "4. 12. 2026",
+    spremembe: [
+      "Dostop najprej preveri FinOS: kdor v FinOS nima vklopljene aplikacije Delovna navodila (zaposleni → Dostopi ali servisni račun), po prijavi vidi samo okno »Ni dostopa do aplikacije« z Izhodom - brez menija in strani, ne glede na dostope v aplikaciji. Šele z vklopljeno aplikacijo veljajo dostopi po straneh (FinOS migracija 036).",
+    ],
+  },
+  {
     verzija: "7.06",
     datum: "29. 11. 2026",
     spremembe: ["AI trening: gumb Uredi ob nazivu modela spremeni naziv in opis. Mapa modela, poskusi in ocene ostanejo nespremenjeni."],

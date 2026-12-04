@@ -2,13 +2,53 @@
 
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
-import { Eye, EyeOff, LogIn } from "lucide-react";
-import { prijava } from "@/lib/auth";
+import { Eye, EyeOff, LogIn, LogOut } from "lucide-react";
+import { odjava, prijava } from "@/lib/auth";
 import { Button } from "./ui/Button";
 import { ErrorText } from "./ui/Notice";
 
 const POLJE =
   "h-10 w-full rounded-lg border border-ink-200 px-3 text-sm focus:border-fines-500 focus:outline-none focus:ring-2 focus:ring-fines-100";
+
+/**
+ * Prijavljen uporabnik brez aplikacije v FinOS (ali napaka pri preverjanju): samo to okno z Izhodom - brez glave,
+ * menija in strani, ne glede na dostope znotraj aplikacije.
+ */
+export function NiDostopaAplikacije({ email, napaka }: { email?: string; napaka?: string }) {
+  const [odjavljam, setOdjavljam] = useState(false);
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center border-t-4 border-fines-500 bg-ink-50 px-4">
+      <div className="fp-card flex w-full max-w-sm flex-col gap-4 p-6">
+        <Image src="/fines-logo.png" alt="FINES d.o.o. logotip" width={136} height={36} priority className="self-center" />
+        <div className="text-center">
+          <h1 className="text-xl font-bold text-ink-900">{napaka ? "Dostopa ni mogoče preveriti" : "Ni dostopa do aplikacije"}</h1>
+          <p className="text-sm text-ink-500">Fines - Work Instructions</p>
+        </div>
+        {napaka ? (
+          <ErrorText>{napaka}. Osveži stran ali se odjavi.</ErrorText>
+        ) : (
+          <p className="text-center text-sm text-ink-600">
+            Uporabnik <strong className="text-ink-800">{email}</strong> nima dostopa do aplikacije Delovna navodila. Obrni se na administratorja, da ti
+            dostop vklopi v FinOS.
+          </p>
+        )}
+        <Button
+          hint="Odjavi se iz aplikacije"
+          variant="primary"
+          icon={LogOut}
+          disabled={odjavljam}
+          className="w-full"
+          onClick={async () => {
+            setOdjavljam(true);
+            await odjava();
+          }}
+        >
+          Izhod
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 /** Prijavno okno - aplikacija brez prijave ne pokaže ničesar drugega. */
 export function Prijava() {
